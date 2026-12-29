@@ -18,7 +18,7 @@ import { Confirm, Sheet } from "@/components/ui";
 import { planAllows } from "@/domain/features";
 import { DEFAULT_CATEGORIES, EXPENSE_RIGHTS, METHODS, SOURCES, STATUS_LABEL, methodLabel } from "@/domain/expenses";
 import { formatFcfa } from "@/domain/money";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 
 type Receipt = { fileId: string; name: string; mime: string; at: string };
 type Exp = { id: string; number: string; label: string; description: string; category: string; amount: number; spentOn: string; recordedAt: string; method: string; methodLabel: string; reference: string; beneficiary: string; supplierId: string; source: string; sessionId: string; receipts: Receipt[]; status: string; createdBy: string; author: string; decidedBy: string; shopId: string; overdraft: { reason: string; excess: number } | null; decisionNote: string; cancelReason: string; awaitingCode: boolean; codeExpiresAt: string; codeFailsLeft: number | null; validatedByCode: boolean; dueOn: string; payMode: string; service: string; paid: number; remaining: number; lifecycle: string; levels: string[]; approvals: { by: string; name: string; tier: string; at: string; via: string }[]; reasons: string[]; flags: string[]; allocations: { shopId: string; amount: number }[]; override: { reason: string } | null };

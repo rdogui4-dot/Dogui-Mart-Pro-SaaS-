@@ -15,7 +15,7 @@ import { formatFcfa } from "@/domain/money";
 import { PRESETS, type PresetId } from "@/domain/overview";
 import type { TrendRange } from "@/domain/overview-compare";
 import { PillTabs, type PillTab } from "@/components/kit";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import { ProfitTab } from "./profit-tab";
 
 type Daily = { date: string; revenue: number; count: number };

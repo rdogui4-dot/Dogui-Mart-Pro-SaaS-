@@ -6,7 +6,7 @@ import { list, saveEntity, type Product, type Row, type Supplier, type VariantRo
 import { lineKey } from "@/domain/variants";
 import { serialUnitsOf, trackingOf } from "@/domain/tracking";
 import { planAllows } from "@/domain/features";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import type { LinkRow } from "./costing";
 import { can, useSession } from "@/lib/session";
 import { formatFcfa } from "@/domain/money";

@@ -7,7 +7,7 @@ import { planAllows } from "@/domain/features";
 import { formatFcfa } from "@/domain/money";
 import { formatQty } from "@/domain/quantity";
 import type { Alert } from "@/domain/alerts";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 
 type Top = { key: string; name: string; qty: number; revenueHt: number; margin: number; marginPct: number | null; costedPct: number };
 type Dash = {

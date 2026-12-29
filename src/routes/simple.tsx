@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { can, useSession } from "@/lib/session";
 import { CUSTOMER_CATEGORIES, categoryLabel } from "@/domain/pricing";
 import { planAllows } from "@/domain/features";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import { tierFor } from "@/domain/loyalty";
 
 /** Encaissement d'un remboursement de crédit client (espèces, Wave ou Orange) : écrit au journal, réduit la créance. */

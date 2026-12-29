@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useSubscription } from "@/routes/subscription";
+import { useSubscription } from "@/routes/subscription-core";
 import { planAllows } from "@/domain/features";
 
 /** Dépenses et Dépenses Pro forment un seul module : mêmes adresses qu'avant, un onglet par écran selon la formule. */

@@ -17,7 +17,7 @@ import { planAllows } from "@/domain/features";
 import { formatFcfa } from "@/domain/money";
 import { FAMILIES, LOYALTY_TIERS, PROMO_KINDS, PROMO_SCOPES, STATUS_LABEL, utcToZoned, zonedToUtc, type Family, type PromoKind, type PromoStatus, type StoreScope } from "@/domain/promotions";
 import { CUSTOMER_CATEGORIES } from "@/domain/pricing";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import { FAMILY_LABEL, ItemPicker, ProLock, TONE, fmtDate, usePromoList, type ListData, type PromoView } from "./promo-shared";
 import { AnalyticsTab, CalendarTab, CouponsTab, JournalTab, RecosTab, SettingsTab } from "./promo-pro";
 

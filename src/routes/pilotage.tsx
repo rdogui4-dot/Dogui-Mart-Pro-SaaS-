@@ -11,7 +11,7 @@ import { exportReport, type ExportFormat } from "@/lib/report-export";
 import type { ReportData } from "@/domain/exports";
 import { planAllows } from "@/domain/features";
 import { formatFcfa } from "@/domain/money";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import { ActivitePage } from "./activite";
 
 type Any = Record<string, any>;

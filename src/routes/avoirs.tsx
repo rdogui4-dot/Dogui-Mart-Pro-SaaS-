@@ -11,7 +11,7 @@ import { api } from "@/lib/api";
 import { getShop } from "@/lib/data";
 import { deliverPdf, pdfBlob } from "@/lib/pdf";
 import { useSession } from "@/lib/session";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 
 type V = { code: string; initial: number; balance: number; uses: number; state: string; expiresAt: string; createdAt: string; customer: string; ref: string };
 type Detail = { code: string; initial: number; balance: number; state: string; expiresAt: string; createdAt: string; origin: string; customer: string; history: { at: string; amount: number; kind: "used" | "restored"; sale: string }[] };

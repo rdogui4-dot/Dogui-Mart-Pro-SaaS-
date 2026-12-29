@@ -8,7 +8,7 @@ import { Query } from "@/lib/appwrite";
 import { list, qtyOf, variantQty } from "@/lib/data";
 import { can, useSession } from "@/lib/session";
 import { stateLabel } from "@/domain/reminders";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import { getTheme, setTheme, type Theme } from "@/lib/theme";
 import { SPACES, itemsOf } from "@/lib/nav";
 import { ItemLink } from "@/components/ItemLink";

@@ -13,7 +13,7 @@ import { planAllows } from "@/domain/features";
 import { DEFAULT_CATEGORIES, METHODS } from "@/domain/expenses";
 import { FREQ_LABEL, PERIOD_LABEL, periodKey, type PeriodKind } from "@/domain/expenses-pro";
 import { formatFcfa } from "@/domain/money";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 
 const num = (v: string) => Number(v.replace(/\s/g, "")); const today = () => new Date().toISOString().slice(0, 10); const dd = (d: string) => (d ? d.split("-").reverse().join("/") : "");
 const Err = ({ e }: { e: unknown }) => (e ? <p className="text-bad text-sm" role="alert">{(e as Error).message}</p> : null);

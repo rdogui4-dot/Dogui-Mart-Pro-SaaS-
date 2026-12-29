@@ -6,7 +6,7 @@ import { useSession } from "@/lib/session";
 import { planAllows } from "@/domain/features";
 import { formatFcfa } from "@/domain/money";
 import { HORIZONS, PERIOD_LABEL, PERIODS, type Period } from "@/domain/fin-pro";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 
 const rid = () => crypto.randomUUID().replace(/-/g, "").slice(0, 24);
 const day = (o = 0) => new Date(Date.now() + o * 864e5).toISOString().slice(0, 10);

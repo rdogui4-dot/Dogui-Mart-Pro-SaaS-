@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useSession } from "@/lib/session";
 import { planAllows } from "@/domain/features";
-import { useSubscription } from "@/routes/subscription";
+import { useSubscription } from "@/routes/subscription-core";
 
 /** Les écrans de la caisse forment un seul module : mêmes adresses qu'avant, un onglet par écran selon la formule. */
 export function CaisseTabs({ current }: { current: "/pos" | "/ventes" | "/caisse" | "/caisse-pro" | "/avoirs" }) {

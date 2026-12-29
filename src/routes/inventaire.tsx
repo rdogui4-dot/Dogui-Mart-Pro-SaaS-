@@ -12,7 +12,7 @@ import { Confirm, Sheet } from "@/components/ui";
 import { planAllows } from "@/domain/features";
 import { INV_LABEL, LINE_LABEL, type InvStatus, type LineStatus } from "@/domain/inventory";
 import { formatFcfa } from "@/domain/money";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import { AlertsBar, AnalysisBox, AnomaliesBox, CampaignsView, ControlBox, PlanView, ProposalsBox, ZonesSheet } from "./inventaire-pro";
 
 type Prog = { total: number; counted: number; pending: number; recount: number; pct: number };

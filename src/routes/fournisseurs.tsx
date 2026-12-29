@@ -17,7 +17,7 @@ import { planAllows } from "@/domain/features";
 import { PO_LABEL } from "@/domain/purchasing-plus";
 import { formatFcfa } from "@/domain/money";
 import { ClaimsTab } from "./reclamations";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import { AchatsPage } from "./achats";
 
 type Doc = { fileId: string; name: string; mime: string; at: string };

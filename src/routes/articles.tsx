@@ -25,7 +25,7 @@ import { UNITS, marginOf, sellsAtLoss, unitLabel } from "@/domain/articles";
 import { FEATURES, PRO_LOCKED, planAllows } from "@/domain/features";
 import { isLow } from "@/domain/stock";
 import { SCALES, formatQty, scaleLabel, scaleOf } from "@/domain/quantity";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import { KpiRow, KpiTile, ModuleHeader } from "@/components/kit";
 import { Package, Coins, Tags, Bell } from "lucide-react";
 

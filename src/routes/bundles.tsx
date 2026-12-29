@@ -16,7 +16,7 @@ import { formatFcfa } from "@/domain/money";
 import { marginOf, sellsAtLoss } from "@/domain/articles";
 import { formatQty, fromScaled } from "@/domain/quantity";
 import { trackingOf } from "@/domain/tracking";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import { useStockLevels } from "@/lib/queries";
 
 type CompRow = Row<{ bundleId: string; componentId: string; variantId?: string; qty: number }>;

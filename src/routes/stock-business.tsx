@@ -15,7 +15,7 @@ import { formatQty } from "@/domain/quantity";
 import { trackingOf } from "@/domain/tracking";
 import { isVirtualBundle } from "@/domain/bundles";
 import { planAllows } from "@/domain/features";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import { ProAnalysis, ProAnomalies, ProLock, ProNetwork, ProProducts, ProReplenish, ProReports } from "./stock-pro";
 import { STATUS_LABEL, XFER_LABEL, type StockStatus, type XferStatus } from "@/domain/stock-intel";
 

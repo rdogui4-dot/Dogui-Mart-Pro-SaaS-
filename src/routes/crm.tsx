@@ -11,7 +11,7 @@ import { useSession } from "@/lib/session";
 import { Confirm, Sheet } from "@/components/ui";
 import { formatFcfa } from "@/domain/money";
 import { planAllows } from "@/domain/features";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import { ProAnalytics, ProAutomations, ProCampaigns, ProInsight, ProLoyalty, ProSegments, ProTeams } from "./crm-pro";
 import { OPEN_STAGES, SEGMENT_LABEL, SOURCES, STAGES, STAGE_LABEL, STAGE_PROB, TASK_KINDS, type Segment, type Stage } from "@/domain/crm";
 

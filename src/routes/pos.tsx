@@ -16,7 +16,7 @@ import { convertQty, formatQty, fromScaled, qtyFor, scaleOf, scaledInt } from "@
 import { unitLabel } from "@/domain/articles";
 import { planAllows } from "@/domain/features";
 import { resolvePrice, ruleFromRow, categoryLabel } from "@/domain/pricing";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import { useStockLevels } from "@/lib/queries";
 import { onSyncResult, queueSale, syncPending, type SyncResult } from "@/lib/offline";
 import { FavStar, SimPanel, SuggestStrip, useDensity, useFavorites, useShortcuts, type ApprovalKind, type Sim, type Suggest } from "@/components/PosPro";

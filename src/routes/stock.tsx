@@ -16,7 +16,7 @@ import { ExpiryAlerts, LotsSheet, SerialsSheet } from "./tracking";
 import { trackingOf } from "@/domain/tracking";
 import { isVirtualBundle } from "@/domain/bundles";
 import type { ArticleRow } from "@/lib/articles";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import { useStockLevels } from "@/lib/queries";
 import { StockHub } from "./stock-business";
 

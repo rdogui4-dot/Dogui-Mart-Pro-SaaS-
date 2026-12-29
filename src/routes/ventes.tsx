@@ -12,7 +12,7 @@ import { Stepper } from "@/components/kit";
 import { formatFcfa } from "@/domain/money";
 import { METHOD_LABEL } from "@/domain/pay";
 import { deliverPdf, pdfBlob } from "@/lib/pdf";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 
 type Pay = { method: string; amount: number; reference?: string; verified?: boolean };
 type SaleRow = { id: string; number: string; total: number; status: string; soldAt: string; seller: string; customer: string; payments: Pay[]; refunded: number; returns: number };

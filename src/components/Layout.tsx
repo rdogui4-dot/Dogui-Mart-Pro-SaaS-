@@ -7,7 +7,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { useSession } from "@/lib/session";
 import { SPACES, activeModuleId, itemsOf, kitModulesFor, pageTitle, spaceOfPath, type KitModule } from "@/lib/nav";
 import { pendingCount, rejectedSales, syncPending } from "@/lib/offline";
-import { SubscriptionBanner, useSubscription } from "@/routes/subscription";
+import { SubscriptionBanner, useSubscription } from "@/routes/subscription-core";
 import { SyncBanner } from "@/routes/sync-local";
 import { BackupBanner } from "@/routes/backup-local";
 import { identity } from "@/lib/identity";

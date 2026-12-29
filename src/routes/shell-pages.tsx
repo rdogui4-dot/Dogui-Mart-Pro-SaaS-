@@ -2,7 +2,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { useSession } from "@/lib/session";
 import { SPACES, itemsOf } from "@/lib/nav";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { ItemLink } from "@/components/ItemLink";
 

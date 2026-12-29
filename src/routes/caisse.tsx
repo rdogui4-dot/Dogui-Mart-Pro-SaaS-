@@ -10,7 +10,7 @@ import { Confirm, Sheet } from "@/components/ui";
 import { planAllows } from "@/domain/features";
 import { formatFcfa } from "@/domain/money";
 import { METHOD_LABEL } from "@/domain/pay";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 
 type Totals = { float: number; sales: { count: number; total: number; byMethod: Record<string, number> }; refunds: { count: number; total: number; byMethod: Record<string, number> }; movements: { out: number; in: number; pending: number; expenseOut?: number; expenseIn?: number }; theoreticalCash: number; nonCash: Record<string, number> };
 type Sess = { register?: string; varianceStatus?: string; handoverFrom?: string; id: string; userId: string; seller?: string; status: string; openedAt: string; closedAt: string | null; openingFloat: number; countedCash: number | null; theoreticalCash: number | null; variance: number | null; note: string; totals?: Totals | null };

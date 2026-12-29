@@ -9,7 +9,7 @@ import { useSession } from "@/lib/session";
 import { planAllows } from "@/domain/features";
 import { formatFcfa } from "@/domain/money";
 import { Scanner } from "@/components/Scanner";
-import { useSubscription } from "./subscription";
+import { useSubscription } from "./subscription-core";
 
 type Rights = { rights: string[]; labels: Record<string, string> };
 type Appr = { id: string; kind: string; status: string; amount: number; requestedBy: string; requestedAt: string; decidedBy: string; note: string; details: { alertes?: string[]; total?: number } };
