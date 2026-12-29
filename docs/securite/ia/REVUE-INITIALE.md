@@ -1,6 +1,6 @@
 # Revue initiale du scanner (2026-12-29)
 
-`npm run ia:scan` sur les ressources approuvées : **0 bloquant, 22 à relire**. Relecture faite (par l'agent, à confirmer par le propriétaire) : tous les signalements sont attendus et sans danger.
+`npm run ia:scan` sur les ressources approuvées : **0 bloquant, 25 à relire (le chiffre inclut ce fichier lui-même, qui cite des exemples)**. Relecture faite (par l'agent, à confirmer par le propriétaire) : tous les signalements sont attendus et sans danger.
 
 | Fichiers | Signalements | Pourquoi c'est attendu |
 |---|---|---|

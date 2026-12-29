@@ -19,3 +19,7 @@ desktop/node_modules
 desktop/dist
 desktop/dist-installer
 desktop/resources
+
+# Sauvegardes chiffrées et clés : jamais dans le dépôt
+sauvegardes/
+*.pem
