@@ -271,7 +271,10 @@ export async function receiptList(store: Store, ctx: Ctx, b: { poId?: string; su
 export async function receiptGet(store: Store, ctx: Ctx, b: { id?: string }) {
   await gate(store, ctx); const r = await store.get("purchase_receipts", String(b.id ?? "")); if (!mine(ctx, r)) throw new HttpError(404, "Réception introuvable"); const po = await store.get("purchase_orders", String(r.poId)); const base = r.$id.slice(0, 28); const names = await nameMap(store, ctx);
   const moves = r.status === "validated" && po ? (await store.scan("stock_moves", { tenantId: ctx.tenantId, shopId: ctx.shopId, refId: String(po.number) }, { maxRows: 5000 })).rows.filter((m) => String(m.$id).startsWith(base)).map((m) => ({ id: m.$id, productId: String(m.productId), qty: Number(m.qty), kind: String(m.kind) })) : [];
-  return { ...recView(r), po: String(po?.number ?? ""), by: names.get(String(r.receivedBy)) ?? "", moves, movesNote: "Mouvements de stock créés à la validation, uniquement pour les quantités acceptées (en unités de stock entières).", events: await history(store, ctx, r.$id) };
+  // Facture créée par cette réception : visible pour le gérant (montant), le lien existe pour lui seul car les factures relèvent de la comptabilité.
+  let invoice: { id: string; number: string; provisional: boolean; total: number } | null = null; let canInvoice = false; try { need(ctx, "manager"); needModule(ctx, "accounting"); canInvoice = true; } catch { /* magasinier : pas de montants */ }
+  if (canInvoice) { const i = await store.get("invoices", recInvId(ctx, r.$id)) ?? (await store.scan("invoices", { tenantId: ctx.tenantId, shopId: ctx.shopId, receiptId: r.$id }, { maxRows: 5 })).rows.find((x) => x.kind === "supplier" && x.status !== "void") ?? null; if (i && mine(ctx, i)) invoice = { id: i.$id, number: String(i.number), provisional: i.provisional === true, total: Number(i.total) }; }
+  return { ...recView(r), canInvoice, invoice, po: String(po?.number ?? ""), by: names.get(String(r.receivedBy)) ?? "", moves, movesNote: "Mouvements de stock créés à la validation, uniquement pour les quantités acceptées (en unités de stock entières).", events: await history(store, ctx, r.$id) };
 }
 
 // ================================================================== factures et paiements fournisseurs
@@ -338,7 +341,7 @@ export async function invoicePay(store: Store, ctx: Ctx, b: { id?: string; payme
 export async function invoiceList(store: Store, ctx: Ctx, b: { status?: string; supplierId?: string; from?: string; to?: string; overdue?: boolean } = {}) {
   await gate(store, ctx); const t = await today(store, ctx); const sup = new Map((await store.scan("suppliers", { tenantId: ctx.tenantId, shopId: ctx.shopId }, { maxRows: 3000 })).rows.map((r) => [r.$id, String(r.name)]));
   const list = (await invoicesAll(store, ctx)).map((i) => ({ ...invView(i, t), supplier: sup.get(String(i.partyId)) ?? "" })).filter((i) => (!b.status || i.state === b.status) && (!b.supplierId || i.supplierId === b.supplierId) && (!b.from || i.issuedOn >= b.from) && (!b.to || i.issuedOn <= b.to) && (!b.overdue || i.overdue)).sort((a, c) => (a.dueOn || "9").localeCompare(c.dueOn || "9"));
-  return { invoices: list, totals: { toPay: list.reduce((a, i) => a + i.remaining, 0), overdue: list.filter((i) => i.overdue).reduce((a, i) => a + i.remaining, 0), count: list.length } };
+  return { invoices: list, totals: { toConfirm: list.filter((i) => i.state === "provisional").length, toPay: list.reduce((a, i) => a + i.remaining, 0), overdue: list.filter((i) => i.overdue).reduce((a, i) => a + i.remaining, 0), count: list.length } };
 }
 export async function invoiceGet(store: Store, ctx: Ctx, b: { id?: string }) { await gate(store, ctx); const i = await store.get("invoices", String(b.id ?? "")); if (!mine(ctx, i) || i.kind !== "supplier") throw new HttpError(404, "Facture introuvable"); const s = await store.get("suppliers", String(i.partyId)); return { ...invView(i, await today(store, ctx)), supplier: String(s?.name ?? ""), events: await history(store, ctx, i.$id) }; }
 

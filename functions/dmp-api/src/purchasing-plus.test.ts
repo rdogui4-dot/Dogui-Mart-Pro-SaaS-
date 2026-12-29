@@ -491,6 +491,15 @@ describe("modification d'un bon de réception (K21)", () => {
   });
 });
 
+describe("lien réception → facture (X-b)", () => {
+  it("receipt.get expose la facture au gérant seulement (le magasinier ne voit aucun montant) ; invoice.list compte les factures à confirmer", async () => {
+    const po = await validatedPo(); const rid_ = await recOk(po, [{ productId: P1, accepted: 10 }]);
+    const g = await ok(call("ger", "purch.receipt.get", { id: rid_ })); expect(g.canInvoice).toBe(true); expect(g.invoice).toMatchObject({ provisional: true, total: 8_260 });
+    const s = await ok(call("stk", "purch.receipt.get", { id: rid_ })); expect(s.canInvoice).toBe(false); expect(s.invoice).toBeNull(); expect(JSON.stringify(s)).not.toContain("8260");
+    expect((await ok(call("ger", "purch.invoice.list", { status: "provisional" }))).totals).toMatchObject({ toConfirm: 1, count: 1 });
+  });
+});
+
 describe("une facture à confirmer n'est une dette nulle part", () => {
   it("échéancier (fin.dues) : rien tant qu'elle n'est pas confirmée, puis le montant confirmé", async () => {
     const po = await validatedPo(); await recOk(po, [{ productId: P1, accepted: 10 }, { productId: P2, accepted: 5 }]); const [pf] = st.rows("invoices").filter((i) => i.poId === po);
