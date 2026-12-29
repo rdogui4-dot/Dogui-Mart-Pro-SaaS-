@@ -58,9 +58,12 @@ describe("lots : entrée de stock", () => {
     await err(lot(lotP, "L1", 5, 31), 409, "autre date"); await err(lot(lotP, "L1", 5, null), 409, "autre date"); expect(await stockOfLot(lotP, "L1")).toBe(15);
   });
   it("valide numéro, quantité, dates, fournisseur, mode de suivi", async () => {
-    await err(lot(lotP, "", 5, 30), 400, "lot"); await err(lot(lotP, "L<1>", 5, 30), 400); await err(lot(lotP, "L1", 0, 30), 400); await err(lot(lotP, "L1", 1.5, 30), 400, "entière"); await err(lot(lotP, "L1", 5, 30, { expiresAt: "2026-02-30" }), 400, "invalide");
+    await err(lot(lotP, "", 5, null), 400, "péremption"); await err(lot(lotP, "L<1>", 5, 30), 400); await err(lot(lotP, "L1", 0, 30), 400); await err(lot(lotP, "L1", 1.5, 30), 400, "entière"); await err(lot(lotP, "L1", 5, 30, { expiresAt: "2026-02-30" }), 400, "invalide");
     await err(lot(lotP, "L1", 5, 30, { manufacturedAt: dayStr(40) }), 400, "précéder"); await err(lot(lotP, "L1", 5, 30, { supplierId: "inconnu" }), 404);
     const plain = (await ok(call("own", "article.save", { data: { name: "Pain", price: 100, sku: "P", barcode: "P0" } }))).id; await err(call("own", "lot.receive", { productId: plain, lotNo: "L1", qty: 1 }), 400, "pas suivi par lot"); expect(st.rows("article_lots")).toHaveLength(0);
+  });
+  it("sans numéro de lot : le lot est nommé d'après la péremption, et la même péremption retombe dans le même lot", async () => {
+    await ok(lot(lotP, "", 5, 30)); await ok(lot(lotP, "", 3, 30)); const rows = st.rows("article_lots").filter((l) => l.productId === lotP); expect(rows).toHaveLength(1); expect(String(rows[0]!.lotNo)).toMatch(/^P-\d{4}-\d{2}-\d{2}$/); expect(await stockOfLot(lotP, String(rows[0]!.lotNo))).toBe(8);
   });
   it("article au kilo : lot en sous-unités exactes", async () => {
     const kg = await mkLot({ name: "Farine", unit: "kg", qtyScale: 3, sku: "F", barcode: "F0" }); await ok(lot(kg, "F1", "12.5", 90)); expect(await stockFor(st, kg)).toBe(12.5); expect(st.rows("stock_moves").at(-1)!.qty).toBe(12500);

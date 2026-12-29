@@ -85,7 +85,7 @@ export async function receiveLot(store: Store, ctx: Ctx, b: LotReceiveInput) {
   const { p, vid } = await loadTracked(store, ctx, b.productId, b.variantId, "lot");
   const scale = scaleOf(p); let qty: number; let parts: LotPart[];
   try { qty = qtyFor(b.qty, scale); } catch (e) { throw new HttpError(400, `Quantité : ${(e as Error).message}`); }
-  parts = normalizeLotParts([{ lotNo: b.lotNo, qty, expiresAt: b.expiresAt, manufacturedAt: b.manufacturedAt }], qty, scale);
+  parts = normalizeLotParts([{ lotNo: b.lotNo, qty, expiresAt: b.expiresAt, manufacturedAt: b.manufacturedAt }], qty, scale, { autoLotNo: true });
   if (b.supplierId) { const s = await store.get("suppliers", b.supplierId); if (!mine(ctx, s)) throw new HttpError(404, "Fournisseur introuvable dans cette boutique"); }
   const lot = await ensureLot(store, ctx, p, vid, parts[0]!, { supplierId: b.supplierId, unitCost: num(b.unitCost, "Coût") });
   const mid = `${b.requestId ? `e${String(b.requestId).replace(/[^A-Za-z0-9]/g, "").slice(0, 28)}` : newId()}`;
@@ -108,7 +108,7 @@ export async function assignLot(store: Store, ctx: Ctx, b: LotReceiveInput) {
   const { p, vid } = await loadTracked(store, ctx, b.productId, b.variantId, "lot");
   const scale = scaleOf(p); let qty: number; let parts: LotPart[];
   try { qty = qtyFor(b.qty, scale); } catch (e) { throw new HttpError(400, `Quantité : ${(e as Error).message}`); }
-  parts = normalizeLotParts([{ lotNo: b.lotNo, qty, expiresAt: b.expiresAt, manufacturedAt: b.manufacturedAt }], qty, scale);
+  parts = normalizeLotParts([{ lotNo: b.lotNo, qty, expiresAt: b.expiresAt, manufacturedAt: b.manufacturedAt }], qty, scale, { autoLotNo: true });
   const req = String(b.requestId ?? "").replace(/[^A-Za-z0-9]/g, "").slice(0, 26); const outId = req.length >= 8 ? `e${req}o` : newId(), inId = req.length >= 8 ? `e${req}i` : newId();
   if (req.length >= 8 && (await store.get("stock_moves", inId))) return { lotId: lotRowId(p.$id, vid, parts[0]!.lotNo), duplicate: true, stockChanged: false };
   const free = await unassignedStock(store, p.$id, vid); const want = scaledInt(qty, scale);

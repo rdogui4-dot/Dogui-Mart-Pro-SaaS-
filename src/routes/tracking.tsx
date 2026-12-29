@@ -47,7 +47,7 @@ export function LotsSheet({ a, canManage, onClose, onChanged }: { a: ArticleRow;
   const rows = [...(q.data ?? [])].sort((x, y) => (x.lot.expiresAt ? 0 : 1) - (y.lot.expiresAt ? 0 : 1) || String(x.lot.expiresAt ?? "").localeCompare(String(y.lot.expiresAt ?? "")));
   const refresh = () => { void q.refetch(); onChanged(); };
   const save = useMutation({
-    mutationFn: () => api(s, "lot.assign", { requestId: reqId.current, productId: a.$id, lotNo: f.lotNo, qty: f.qty.trim(), ...(f.expiresAt ? { expiresAt: f.expiresAt } : {}), ...(f.unitCost ? { unitCost: f.unitCost.replace(/\s/g, "") } : {}) }),
+    mutationFn: () => api(s, "lot.assign", { requestId: reqId.current, productId: a.$id, qty: f.qty.trim(), ...(f.expiresAt ? { expiresAt: f.expiresAt } : {}), ...(f.unitCost ? { unitCost: f.unitCost.replace(/\s/g, "") } : {}) }),
     onSuccess: () => { setEntry(false); setErr(""); setF({ lotNo: "", qty: "", expiresAt: "", unitCost: "" }); reqId.current = crypto.randomUUID(); refresh(); },
     onError: (e) => setErr((e as Error).message),
   });
@@ -82,12 +82,11 @@ export function LotsSheet({ a, canManage, onClose, onChanged }: { a: ArticleRow;
         <div className="fixed inset-0 z-50 bg-[var(--overlay)] flex items-end justify-center p-4"><form className="card w-full max-w-sm flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
           <b>Ranger du stock dans un lot</b>
           <p className="text-xs text-muted">Le stock total ne change pas : vous indiquez dans quel lot se trouve du stock déjà enregistré. Pour ajouter du stock, utilisez une réception d'achat ou un ajustement.</p>
-          <input aria-label="N° de lot *" className="input" placeholder="N° de lot *" required maxLength={40} value={f.lotNo} onChange={(e) => setF({ ...f, lotNo: e.target.value })} />
           <input aria-label="Quantité *" className="input" inputMode="decimal" placeholder="Quantité *" required value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} />
-          <label className="text-xs text-muted">Date de péremption<input className="input mt-1" type="date" value={f.expiresAt} onChange={(e) => setF({ ...f, expiresAt: e.target.value })} /></label>
+          <label className="text-xs text-muted">Date de péremption *<input aria-label="Date de péremption *" required className="input mt-1" type="date" value={f.expiresAt} onChange={(e) => setF({ ...f, expiresAt: e.target.value })} /></label>
           <input aria-label="Coût unitaire (FCFA, facultatif)" className="input" inputMode="numeric" placeholder="Coût unitaire (FCFA, facultatif)" value={f.unitCost} onChange={(e) => setF({ ...f, unitCost: e.target.value })} />
           {err && <p className="text-bad text-sm" role="alert">{err}</p>}
-          <div className="flex gap-2"><button type="button" className="btn-ghost flex-1" onClick={() => { setEntry(false); setErr(""); }}>Annuler</button><button className="btn flex-1" disabled={save.isPending || !f.lotNo.trim() || !f.qty.trim()}>Enregistrer</button></div>
+          <div className="flex gap-2"><button type="button" className="btn-ghost flex-1" onClick={() => { setEntry(false); setErr(""); }}>Annuler</button><button className="btn flex-1" disabled={save.isPending || !f.expiresAt || !f.qty.trim()}>Enregistrer</button></div>
         </form></div>
       )}
       {off && (
