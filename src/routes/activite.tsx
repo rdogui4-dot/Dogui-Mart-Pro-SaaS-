@@ -50,7 +50,7 @@ function Kpi({ label, value, sub, to, tone, def, i = 0, icon, tint = "blue", del
         <div className="d3-flip-front" aria-hidden={flip}>{to ? <Link to={to} className="card d3-card block h-full" tabIndex={flip ? -1 : undefined}>{front}</Link> : <div className="card d3-card h-full">{front}</div>}</div>
         {def && <div className="d3-flip-back card d3-card h-full flex flex-col gap-1" aria-hidden={!flip}><div className="text-xs font-semibold pr-8">{label} : définition</div><p className="text-xs text-soft leading-snug">{def}</p><p className="text-[0.7rem] text-muted mt-auto">Source : opérations enregistrées dans l'application.</p></div>}
       </div>
-      {def && <button type="button" className="absolute top-1.5 right-1.5 z-10 rounded-full p-1.5 text-muted hover:text-main hover:bg-subtle" aria-label={flip ? `Revenir à la valeur : ${label}` : `Définition : ${label}`} aria-pressed={flip} onClick={() => setFlip(!flip)}>{flip ? <RotateCcw size={15} /> : <Info size={15} />}</button>}
+      {def && <button type="button" className="tap-ext absolute top-1.5 right-1.5 z-10 rounded-full p-1.5 text-muted hover:text-main hover:bg-subtle" aria-label={flip ? `Revenir à la valeur : ${label}` : `Définition : ${label}`} aria-pressed={flip} onClick={() => setFlip(!flip)}>{flip ? <RotateCcw size={15} /> : <Info size={15} />}</button>}
     </div>
   );
 }
