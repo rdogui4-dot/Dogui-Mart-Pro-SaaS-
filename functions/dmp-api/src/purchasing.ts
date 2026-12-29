@@ -84,7 +84,7 @@ export async function receivePo(store: Store, ctx: Ctx, b: { poId: string; recei
   const tracked = new Map<string, { p: Row; mode: "lot" | "serial"; parts?: LotPart[]; serials?: string[]; qtys?: number[] }>();
   for (const w of wanted) {
     const p = await store.get("products", w.productId); if (!p) continue; /* produit hors commande : refusé plus bas par la validation des quantités */ const mode = trackingOf(p); if (!mode) continue;
-    if (mode === "lot") tracked.set(lineKey(w), { p, mode, parts: normalizeLotParts(w.lots, w.qty, scales.get(w.productId) ?? 0) });
+    if (mode === "lot") tracked.set(lineKey(w), { p, mode, parts: normalizeLotParts(w.lots, w.qty, scales.get(w.productId) ?? 0, { autoLotNo: true }) });
     else {
       let entries: { serial: string; qty: number }[]; try { entries = parseSerialEntries(w.serials); } catch (e) { throw new HttpError(400, `${p.name} : ${(e as Error).message}`); }
       const units = entries.reduce((a, e) => a + e.qty, 0); // un numéro porte 1 unité, ou « NUMERO:24 » = 24 unités : le total doit égaler la quantité reçue

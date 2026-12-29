@@ -150,18 +150,18 @@ function PoCard({ po, supplier, onChange }: { po: Row<Po>; supplier: string; onC
           ))}
           {ls.filter((l) => toReceive(l) > 0 && Number((qty[lineKey(l)] ?? "").replace(",", ".")) > 0 && modeOf(l.productId)).map((l) => { const k = lineKey(l); const t = trOf(k); const mode = modeOf(l.productId); let n = 0; n = t.serials.trim() ? serialUnitsOf(t.serials) : 0;
             return mode === "lot" ? (
-              <div key={`t${k}`} className="flex flex-col gap-1 rounded-xl border border-line p-2 text-sm"><b>Lots reçus · {l.name}</b>
-                {t.lots.map((r, i) => <div key={i} className="grid grid-cols-[1fr_4rem_7.5rem] gap-1"><input className="input !px-2 !py-2" placeholder="N° de lot" aria-label="N° de lot" value={r.lotNo} onChange={(e) => setTr({ ...tr, [k]: { ...t, lots: t.lots.map((x, j) => (j === i ? { ...x, lotNo: e.target.value } : x)) } })} />
+              <div key={`t${k}`} className="flex flex-col gap-1 rounded-xl border border-line p-2 text-sm"><b>Date de péremption · {l.name}</b>
+                {t.lots.map((r, i) => <div key={i} className="grid grid-cols-[4rem_1fr] gap-1">
                   {t.lots.length > 1 ? <input className="input !px-2 !py-2" inputMode="decimal" placeholder="Qté" aria-label="Quantité du lot" value={r.qty} onChange={(e) => setTr({ ...tr, [k]: { ...t, lots: t.lots.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)) } })} /> : <span />}
                   <input className="input !px-2 !py-2" type="date" aria-label="Péremption" value={r.expiresAt} onChange={(e) => setTr({ ...tr, [k]: { ...t, lots: t.lots.map((x, j) => (j === i ? { ...x, expiresAt: e.target.value } : x)) } })} /></div>)}
-                <button type="button" className="text-xs text-accent-text text-left" onClick={() => setTr({ ...tr, [k]: { ...t, lots: [...t.lots, { lotNo: "", qty: "", expiresAt: "" }] } })}>+ autre lot</button></div>
+                <button type="button" className="text-xs text-accent-text text-left" onClick={() => setTr({ ...tr, [k]: { ...t, lots: [...t.lots, { lotNo: "", qty: "", expiresAt: "" }] } })}>+ autre date de péremption</button></div>
             ) : (
               <div key={`t${k}`} className="flex flex-col gap-1 rounded-xl border border-line p-2 text-sm"><b>Numéros de série · {l.name}</b>
                 <textarea className="input" rows={3} placeholder="Un numéro par ligne" aria-label="Numéros de série reçus" value={t.serials} onChange={(e) => setTr({ ...tr, [k]: { ...t, serials: e.target.value } })} />
                 <span className={`text-xs ${n === Number(qty[k]) ? "text-ok" : "text-warn"}`}>{n < 0 ? "Numéros invalides" : `${n} numéro(s) saisi(s) pour ${qty[k]} reçu(s)`}</span></div>
             ); })}
           {proCosting && <label className="flex items-center justify-between gap-2 text-sm">Frais d'approvisionnement (transport, douane…) <input className="input !w-28 !py-2" inputMode="numeric" placeholder="FCFA" aria-label="Frais d'approvisionnement" value={fees} onChange={(e) => setFees(e.target.value)} /></label>}
-          <button className="btn" disabled={busy || (!!fees && !/^\d+$/.test(fees.replace(/\s/g, "")))} onClick={() => void run(
+          <button className="btn" disabled={busy || (!!fees && !/^\d+$/.test(fees.replace(/\s/g, ""))) || Object.entries(qty).some(([key, v]) => { const [productId, variantId] = key.split(":"); return Number(v.replace(",", ".")) > 0 && modeOf(productId!) === "lot" && trOf(variantId ? `${productId}:${variantId}` : productId!).lots.some((x) => !x.expiresAt); })} onClick={() => void run(
             () => api(s, "po.receive", { poId: po.$id, receiptId: receiptId.current, ...(fees ? { fees: fees.replace(/\s/g, "") } : {}), lines: Object.entries(qty).filter(([, v]) => Number(v.replace(",", ".")) > 0).map(([key, v]) => { const [productId, variantId] = key.split(":"); const k = variantId ? `${productId}:${variantId}` : productId!; const mode = modeOf(productId!); const t = trOf(k);
               return { productId, ...(variantId ? { variantId } : {}), qty: v, ...(mode === "lot" ? { lots: t.lots.map((x) => ({ lotNo: x.lotNo, qty: t.lots.length === 1 ? v : x.qty, ...(x.expiresAt ? { expiresAt: x.expiresAt } : {}) })) } : {}), ...(mode === "serial" ? { serials: t.serials } : {}) }; }) }),
             () => { setOpen(false); setFees(""); receiptId.current = crypto.randomUUID(); })}>Confirmer la réception</button>

@@ -30,13 +30,17 @@ export async function lotsWithStock(store: Store, ctx: Ctx, productId: string, v
 
 export type LotPart = { lotNo: string; qty: number; expiresAt?: string; manufacturedAt?: string };
 /** Valide les lots saisis pour une quantité reçue (somme exacte, dates réelles, pas de doublon de numéro). */
-export function normalizeLotParts(parts: unknown, total: number, scale: number): LotPart[] {
-  if (!Array.isArray(parts) || !parts.length) throw new HttpError(400, "Article suivi par lot : indiquez les lots (numéro, quantité, péremption)");
+export function normalizeLotParts(parts: unknown, total: number, scale: number, opts: { autoLotNo?: boolean } = {}): LotPart[] {
+  if (!Array.isArray(parts) || !parts.length) throw new HttpError(400, opts.autoLotNo ? "Article suivi par lot : indiquez la date de péremption (et la quantité si plusieurs dates)" : "Article suivi par lot : indiquez les lots (numéro, quantité, péremption)");
   const seen = new Set<string>(); let sum = 0; const out: LotPart[] = [];
   for (const p of parts as Record<string, unknown>[]) {
     try {
-      const lotNo = normalizeLotNo(p.lotNo); if (seen.has(lotNo)) throw new Error(`Lot en double : ${lotNo}`); seen.add(lotNo);
-      const qty = qtyFor(p.qty, scale); sum += scaledInt(qty, scale);
+      // Sans numéro de lot, seul la péremption est saisie : le lot est identifié par sa date (« P-2027-03-15 »). Même péremption = même lot (quantités additionnées).
+      const given = String(p.lotNo ?? "").trim(); const generated = !given && opts.autoLotNo === true;
+      if (generated && !p.expiresAt) throw new Error("Date de péremption obligatoire");
+      const lotNo = generated ? normalizeLotNo(`P-${normalizeDate(p.expiresAt, "Date de péremption").slice(0, 10)}`) : normalizeLotNo(given);
+      if (seen.has(lotNo)) { if (!generated) throw new Error(`Lot en double : ${lotNo}`); const same = out.find((o) => o.lotNo === lotNo)!; const add = qtyFor(p.qty, scale); same.qty = fromScaled(scaledInt(same.qty, scale) + scaledInt(add, scale), scale); sum += scaledInt(add, scale); continue; } seen.add(lotNo);
+      const qty = qtyFor(opts.autoLotNo && parts.length === 1 && (p.qty === undefined || p.qty === "") ? total : p.qty, scale); sum += scaledInt(qty, scale);
       out.push({ lotNo, qty, ...(p.expiresAt ? { expiresAt: normalizeDate(p.expiresAt, "Date de péremption") } : {}), ...(p.manufacturedAt ? { manufacturedAt: normalizeDate(p.manufacturedAt, "Date de fabrication") } : {}) });
     } catch (e) { throw new HttpError(400, (e as Error).message); }
   }

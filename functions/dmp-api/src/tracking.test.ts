@@ -133,11 +133,24 @@ describe("réception d'achat d'articles suivis", () => {
   const receive = (poId: string, lines: object[], extra: object = {}) => call("own", "po.receive", { poId, receiptId: id8("rec"), lines, ...extra });
   it("lots : la somme doit égaler la quantité ; un mouvement par lot, coût de revient du lot, fournisseur retenu", async () => {
     const o = await po([{ productId: lotP, qty: 30, unitCost: 300 }]);
-    await err(receive(o, [{ productId: lotP, qty: 30 }]), 400, "lots"); await err(receive(o, [{ productId: lotP, qty: 30, lots: [{ lotNo: "A", qty: 10, expiresAt: dayStr(30) }] }]), 400, "somme"); await err(receive(o, [{ productId: lotP, qty: 30, lots: [{ lotNo: "A", qty: 15 }, { lotNo: "a", qty: 15 }] }]), 400, "double");
+    await err(receive(o, [{ productId: lotP, qty: 30 }]), 400, "péremption"); await err(receive(o, [{ productId: lotP, qty: 30, lots: [{ lotNo: "A", qty: 10, expiresAt: dayStr(30) }] }]), 400, "somme"); await err(receive(o, [{ productId: lotP, qty: 30, lots: [{ lotNo: "A", qty: 15 }, { lotNo: "a", qty: 15 }] }]), 400, "double");
     expect(st.rows("purchase_orders")[0]!.status).toBe("ordered"); expect(st.rows("article_lots")).toHaveLength(0); // rien d'écrit en cas de refus
     await ok(receive(o, [{ productId: lotP, qty: 30, lots: [{ lotNo: "A", qty: 10, expiresAt: dayStr(30) }, { lotNo: "B", qty: 20, expiresAt: dayStr(90) }] }], { fees: 600 }));
     expect(await stockOfLot(lotP, "A")).toBe(10); expect(await stockOfLot(lotP, "B")).toBe(20); expect(st.rows("article_lots").map((l) => [l.lotNo, l.unitCost, l.supplierId])).toEqual(expect.arrayContaining([["A", 320, sup], ["B", 320, sup]])); // 300 + 600/30
     expect(st.rows("stock_moves").filter((m) => m.kind === "purchase" && m.lotId)).toHaveLength(2); expect(await stockFor(st, lotP)).toBe(30);
+  });
+  it("péremption seule : le lot est nommé P-AAAA-MM-JJ ; même péremption = même lot (quantités additionnées) ; sans péremption refusé", async () => {
+    const o = await po([{ productId: lotP, qty: 20, unitCost: 300 }]); const d1 = dayStr(30), d2 = dayStr(90);
+    await err(receive(o, [{ productId: lotP, qty: 20, lots: [{ qty: 20 }] }]), 400, "péremption");
+    await ok(receive(o, [{ productId: lotP, qty: 20, lots: [{ qty: 5, expiresAt: d1 }, { qty: 9, expiresAt: d1 }, { qty: 6, expiresAt: d2 }] }]));
+    const lots = st.rows("article_lots").filter((l) => l.productId === lotP).map((l) => String(l.lotNo)).sort(); expect(lots).toEqual([`P-${d1}`, `P-${d2}`].sort());
+    expect(await stockOfLot(lotP, `P-${d1}`)).toBe(14); expect(await stockOfLot(lotP, `P-${d2}`)).toBe(6); expect(await stockFor(st, lotP)).toBe(20);
+  });
+  it("deux livraisons de même péremption : un seul lot, stock cumulé ; un numéro de lot saisi reste accepté", async () => {
+    const d = dayStr(45); const o1 = await po([{ productId: lotP, qty: 4, unitCost: 300 }]); const o2 = await po([{ productId: lotP, qty: 6, unitCost: 300 }]);
+    await ok(receive(o1, [{ productId: lotP, qty: 4, lots: [{ expiresAt: d }] }])); await ok(receive(o2, [{ productId: lotP, qty: 6, lots: [{ expiresAt: d }] }]));
+    expect(st.rows("article_lots").filter((l) => l.productId === lotP)).toHaveLength(1); expect(await stockOfLot(lotP, `P-${d}`)).toBe(10);
+    const o3 = await po([{ productId: lotP, qty: 2, unitCost: 300 }]); await ok(receive(o3, [{ productId: lotP, qty: 2, lots: [{ lotNo: "LOT-MANUEL", expiresAt: dayStr(70) }] }])); expect(await stockOfLot(lotP, "LOT-MANUEL")).toBe(2);
   });
   it("réception rejouée : ni lots ni mouvements en double", async () => {
     const o = await po([{ productId: lotP, qty: 6, unitCost: 300 }]); const body = { poId: o, receiptId: "reception-lots-0001", lines: [{ productId: lotP, qty: 6, lots: [{ lotNo: "A", qty: 6, expiresAt: dayStr(30) }] }] };
