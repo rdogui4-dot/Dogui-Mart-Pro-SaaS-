@@ -1,4 +1,4 @@
-# Registre de conformité — cahier des charges DevSecOps v2 (état au 2026-12-29)
+# Registre de conformité — cahier des charges DevSecOps v2 (état au 2026-12-29, mis à jour après S8-a à S8-f)
 
 Légende : **Fait** (preuve citée) · **Partiel** (une partie seulement ou non éprouvée en réel) · **Non fait** · **Inconnu** (non mesuré : jamais déclaré conforme). « Preuve » = rapport de lot ou test. Aucune ligne n'est « Fait » sans preuve.
 
@@ -21,7 +21,7 @@ Légende : **Fait** (preuve citée) · **Partiel** (une partie seulement ou non 
 | SEC-C2B-07 | C | Partiel | travail sur la branche de travail ; jetons de l'environnement non audités |
 | SEC-C3-01 | M | Fait | S3-a : `health.ping` |
 | SEC-C3-02 | M | Partiel | dérive du site et de `dmp-hooks` mesurée ; **la version de `dmp-api` n'est pas lisible directement** |
-| SEC-C3-03 | M | Partiel | contrôle « journal complet » et chaîne : oui ; détection d'un volume anormalement nul : non |
+| SEC-C3-03 | M | Partiel | contrôle « journal complet » et chaîne : oui ; fin du journal lue et vérifiée au-delà de 5 000 événements et saturation plafonnée (S8-d) ; détection d'un volume anormalement nul : non |
 | SEC-C3-04 | M | Fait | S3-b : moniteur GitHub Actions toutes les 15 min ; **réception réelle des e-mails jamais confirmée** |
 | SEC-C3-05 | M | Partiel | procédure écrite (`S3-PROCEDURES.md`) ; exercice non fait |
 | SEC-C3-06 | S | Fait | S3-c : privilèges et élévations |
@@ -37,7 +37,7 @@ Légende : **Fait** (preuve citée) · **Partiel** (une partie seulement ou non 
 | SEC-C4-08 | S | Partiel | scanner de workflows (S4-b) ; pas de scan d'`electron-builder.yml` |
 | SEC-C4-09 | S | Fait | `npm test` bloque la publication ; tests d'isolation inclus |
 | SEC-C4-10 | C | Non fait | pas de signature de code (D7) ; empreinte SHA-256 publiée |
-| SEC-C4-11 | M | Fait | S5-a : 463 actions, 100 %, mutation vérifiée |
+| SEC-C4-11 | M | Fait | S5-a : 463 actions, 100 %, mutation vérifiée. **Trou comblé en S8-a** : la batterie ne couvrait pas les écritures par `sync.push` ; `sync-isolation.test.ts` rejoue les attaques inter-commerces |
 | SEC-C4-12 | M | Partiel | `verify-isolation.mjs` joué en S2 avec comptes jetables ; **pas de préproduction ni d'exécution à chaque version** |
 | SEC-C4-13 | S | Fait | S5-a : 12 charges hostiles × 439 actions, aucune erreur 500 |
 | SEC-C4-14 | S | Non fait | préproduction impossible (formule gratuite) ; **aucune campagne offensive menée** |
@@ -46,7 +46,7 @@ Légende : **Fait** (preuve citée) · **Partiel** (une partie seulement ou non 
 | SEC-C5-04 | M | Partiel | procédure écrite ; aucun agent n'y accède ; pas de mécanisme à approbation supplémentaire |
 | SEC-C5-05 | M | Partiel | procédures écrites ; révocation de sessions testée ; perte de facteur et rotation non exercées |
 | SEC-C5-06 | M | Non fait | exercice complet : guide `S6c-EXERCICE.md`, **à faire par le propriétaire** |
-| SEC-C5-07 | M | Fait | S6-b : vérification avant toute restauration (refus testés) |
+| SEC-C5-07 | M | Fait | S6-b : vérification avant toute restauration (refus testés) ; S8-c : signature obligatoire et fraîcheur (45 jours) |
 | SEC-C5-08 | M | Non fait | **aucune sauvegarde Appwrite en formule gratuite** ; outil prêt, premier export réel non fait |
 | SEC-C5-09, 10 | S | Partiel | procédures écrites (S6-a) ; non exercées |
 | SEC-APPW-01 | M | Partiel | clé unique de publication ; réduction des droits et rotation planifiée non faites |
@@ -60,7 +60,7 @@ Légende : **Fait** (preuve citée) · **Partiel** (une partie seulement ou non 
 | SEC-PWA-02 | S | Fait | idempotence sous test (suite complète) |
 | SEC-WEB-01 | M | Fait | S1 : CSP par `<meta>` (limites : pas d'en-têtes ni `frame-ancestors` sur GitHub Pages) |
 | SEC-WEB-02, 03 | S | Fait | `security.txt` (sous le sous-chemin), pas de CDN non épinglé |
-| SEC-PAY-01 | M | Inconnu | non audité dans ces lots ; couvert par la revue S7-a (voir rapport final) |
+| SEC-PAY-01 | M | Partiel | revue indépendante S7-a : jeton comparé à temps constant, rejeu bloqué, montant et e-mail exacts, claim anti-double activation ; **non éprouvé avec un vrai fournisseur** ; jeton dans l'URL et validité de 30 s après rotation (limites, à décider) |
 | SEC-LEG-01, 02, 04 | M/S | Non fait | registre des traitements, procédure de suppression, modèle de notification : **aucun lot ne les a traités** |
 | SEC-LEG-03 | S | Partiel | consentement du client pour le CRM |
 | SEC-LEG-05 | S | Non fait | `PUBLISHER` vide dans `src/domain/legal.ts` : mentions légales non renseignées |
