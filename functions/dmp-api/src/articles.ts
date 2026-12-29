@@ -11,6 +11,8 @@ const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 30);
 const mine = (ctx: Ctx, r: Row | null): r is Row => !!r && r.tenantId === ctx.tenantId && r.shopId === ctx.shopId;
 const must = (r: Row | null, msg = "Article introuvable"): Row => { if (!r) throw new HttpError(404, msg); return r; };
 const INITIAL = "stock-initial";
+/** S8-a : ne supprime un fichier que s'il appartient au commerce de l'appelant (une référence poussée ne doit jamais permettre d'effacer le fichier d'un autre). */
+async function dropOwnFile(store: Store, ctx: Ctx, fileId: string) { const fi = await store.fileInfo(fileId); if (fi && fi.readRoles.includes(`team:${ctx.tenantId}/owner`)) await store.deleteFile(fileId); }
 /** Champs que le client peut envoyer. imageFileId n'en fait pas partie : la photo passe uniquement par article.image. */
 const FIELDS = ["name", "sku", "barcode", "category", "price", "cost", "minStock", "archived", "description", "unit", "supplierId", "qtyScale", "tracking", "kind", "bundleMode"] as const;
 export const MAX_IMAGE_BYTES = 450_000;
@@ -168,7 +170,7 @@ export async function deleteArticle(store: Store, ctx: Ctx, b: { id: string }) {
   if (kindOf(row) === "bundle") for (const r of await store.list("article_components", { tenantId: ctx.tenantId, shopId: ctx.shopId, bundleId: row.$id }, 50)) await store.remove("article_components", r.$id);
   for (const m of moves) await store.remove("stock_moves", m.$id);
   for (const h of (await store.scan("price_history", { tenantId: ctx.tenantId, shopId: ctx.shopId, productId: row.$id })).rows) await store.remove("price_history", h.$id);
-  if (row.imageFileId) await store.deleteFile(String(row.imageFileId));
+  if (row.imageFileId) await dropOwnFile(store, ctx, String(row.imageFileId));
   await store.remove("products", row.$id);
   await audit(store, ctx, "article.delete", `${row.name} (${row.$id})`);
   return { id: row.$id };
@@ -193,7 +195,7 @@ export async function setArticleImage(store: Store, ctx: Ctx, b: { id: string; v
   }
   const old = row.imageFileId ? String(row.imageFileId) : "";
   if (b.data === null) {
-    await store.update(table, row.$id, { imageFileId: "" }); if (old) await store.deleteFile(old);
+    await store.update(table, row.$id, { imageFileId: "" }); if (old) await dropOwnFile(store, ctx, old);
     await audit(store, ctx, "article.image.remove", `${row.name} (${row.$id})`); return { fileId: "" };
   }
   if (typeof b.data !== "string" || !/^[A-Za-z0-9+/]+=*$/.test(b.data)) throw new HttpError(400, "Image invalide");
@@ -205,7 +207,7 @@ export async function setArticleImage(store: Store, ctx: Ctx, b: { id: string; v
   const fileId = newId();
   await store.putFile(fileId, bytes, `${row.$id}.${kind.ext}`, kind.mime, readRoles("products", ctx.tenantId, prod as Record<string, unknown>, prod.$id));
   await store.update(table, row.$id, { imageFileId: fileId });
-  if (old) await store.deleteFile(old);
+  if (old) await dropOwnFile(store, ctx, old);
   await audit(store, ctx, "article.image", `${row.name} (${row.$id})`);
   return { fileId };
 }

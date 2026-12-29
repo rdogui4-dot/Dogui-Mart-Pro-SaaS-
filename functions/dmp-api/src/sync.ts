@@ -10,6 +10,11 @@ const ID_RE = /^[A-Za-z0-9_.-]{1,36}$/;
 export type PushRow = { table: string; id: string; op: "upsert" | "remove"; data?: Record<string, unknown>; createdAt?: string; baseAt?: string | null };
 export type PushResult = { id: string; table: string; status: "applied" | "removed" | "overwrote" | "rejected"; remoteAt?: string; error?: string; /** version du cloud écrasée (tables partagées) : conservée côté poste pour examen */ overwritten?: Row };
 
+/** S8-a : tables que le poste n'a aucune raison d'écrire dans le cloud (créées par la plateforme ou le webhook) et tables en ajout seul (jamais modifiées ni supprimées : journaux et compteurs de quota). */
+export const PUSH_REFUSED = ["md_events"];
+export const PUSH_APPEND_ONLY = ["audit_log", "md_usage", "md_msgs", "payment_refs"];
+const ownerRole = (tenantId: string) => `team:${tenantId}/owner`;
+
 const clean = (d: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(d).filter(([k, v]) => !k.startsWith("$") && v !== undefined));
 
 export async function syncPush(store: Store, ctx: Ctx, b: { rows?: PushRow[] }): Promise<{ results: PushResult[] }> {
@@ -23,6 +28,16 @@ export async function syncPush(store: Store, ctx: Ctx, b: { rows?: PushRow[] }):
     try {
       const cur = await store.get(base.table, base.id);
       if (cur && cur.tenantId !== ctx.tenantId) { reject("Ligne d'un autre commerce"); continue; } // jamais d'écrasement entre commerces
+      if (PUSH_REFUSED.includes(base.table)) { reject("Table gérée par la plateforme : jamais envoyée par un poste"); continue; }
+      if (PUSH_APPEND_ONLY.includes(base.table) && cur) { reject("Journal en ajout seul : jamais modifié ni supprimé"); continue; }
+      if (r.op === "upsert" && base.table === "staff") { // un compte ne peut être décrit que s'il fait réellement partie de l'équipe de CE commerce, et jamais le propriétaire
+        const m = await store.membership(ctx.tenantId, base.id); if (!m) { reject("Compte hors de l'équipe du commerce"); continue; } if (m.roles.includes("owner")) { reject("Le propriétaire ne se synchronise pas comme employé"); continue; }
+      }
+      if (r.op === "upsert" && base.table === "payment_settings" && !(await shopInTenant(base.id))) { reject("Réglages de paiement : boutique inconnue"); continue; } // identifiant = boutique du commerce
+      if (r.op === "upsert" && r.data && typeof r.data === "object") { // aucune référence à un fichier d'un autre commerce
+        let foreign = false; for (const [k, v] of Object.entries(r.data)) if (/fileid$/i.test(k) && typeof v === "string" && v) { const fi = await store.fileInfo(v.slice(0, 64)); if (fi && !fi.readRoles.includes(ownerRole(ctx.tenantId))) foreign = true; }
+        if (foreign) { reject("Fichier d'un autre commerce"); continue; }
+      }
       if (r.op === "remove") { if (cur) await store.remove(base.table, base.id); out.push({ ...base, status: "removed" }); continue; }
       if (r.op !== "upsert" || !r.data || typeof r.data !== "object") { reject("Opération invalide"); continue; }
       const data = clean(r.data); if (JSON.stringify(data).length > MAX_ROW_BYTES) { reject("Ligne trop volumineuse"); continue; }

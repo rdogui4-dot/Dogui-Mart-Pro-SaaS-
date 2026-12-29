@@ -160,7 +160,7 @@ export async function savePaymentSettings(store: Store, ctx: Ctx, b: { waveTempl
     catch (e) { throw new HttpError(400, `Lien ${label} : ${(e as Error).message}`); }
   }
   const id = ctx.shopId.slice(0, 36);
-  const prev = await store.get("payment_settings", id);
+  const prev = await store.get("payment_settings", id); if (prev && prev.tenantId !== ctx.tenantId) throw new HttpError(409, "Réglages de paiement indisponibles pour cette boutique");
   // Un champ absent conserve la valeur existante ; une chaîne vide désactive l'opérateur.
   const data = {
     tenantId: ctx.tenantId, shopId: ctx.shopId,
@@ -172,7 +172,7 @@ export async function savePaymentSettings(store: Store, ctx: Ctx, b: { waveTempl
 }
 export async function getPaymentSettings(store: Store, ctx: Ctx) {
   needModule(ctx, "pos");
-  const s = await store.get("payment_settings", ctx.shopId.slice(0, 36));
+  const s0 = await store.get("payment_settings", ctx.shopId.slice(0, 36)); const s = s0 && s0.tenantId === ctx.tenantId ? s0 : null;
   return { wave: !!s?.waveTemplate, orange: !!s?.orangeTemplate, expiryMinutes: Number(s?.expiryMinutes ?? 15) };
 }
 
@@ -180,7 +180,7 @@ export async function createPaymentLink(store: Store, ctx: Ctx, b: { provider: Q
   needModule(ctx, "pos");
   const amount = toFcfa(b.amount); if (!(amount > 0)) throw new HttpError(400, "Montant invalide");
   if (b.provider !== "wave" && b.provider !== "orange") throw new HttpError(400, "Opérateur invalide");
-  const s = must(await store.get("payment_settings", ctx.shopId.slice(0, 36)), "Paiement QR non configuré", 409);
+  const s0 = await store.get("payment_settings", ctx.shopId.slice(0, 36)); const s = must(s0 && s0.tenantId === ctx.tenantId ? s0 : null, "Paiement QR non configuré", 409);
   const template = b.provider === "wave" ? s.waveTemplate : s.orangeTemplate;
   if (!template) throw new HttpError(409, `Lien ${b.provider} non configuré dans les réglages`);
   const id = newId(), reference = linkRef(id);

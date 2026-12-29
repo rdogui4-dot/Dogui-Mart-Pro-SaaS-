@@ -24,12 +24,14 @@ export async function initTenant(store: Store, ctx: Ctx, b: { name?: string }) {
   if (ctx.admin) await grantLifetime(store, ctx.tenantId); // le commerce de l'administrateur de la plateforme a un accès à vie (idempotent, même si la boutique existe déjà)
   const id = `m${ctx.tenantId}`.slice(0, 36);
   const existing = await store.get("shops", id);
-  if (existing) return { shopId: id, created: false };
+  if (existing && existing.tenantId === ctx.tenantId) return { shopId: id, created: false };
+  const taken = !!existing; // identifiant déjà occupé par un autre commerce (squat) : on ne le prend ni ne le renvoie
   const shops = await store.list("shops", { tenantId: ctx.tenantId }, 1);
   if (shops.length) return { shopId: String(shops[0]!.$id), created: false };
-  await store.create("shops", id, ctx.tenantId, { tenantId: ctx.tenantId, name: String(b.name || "Boutique principale").slice(0, 120), vatRatePct: 18 });
+  const shopId = taken ? newId() : id;
+  await store.create("shops", shopId, ctx.tenantId, { tenantId: ctx.tenantId, name: String(b.name || "Boutique principale").slice(0, 120), vatRatePct: 18 });
   await getSub(store, ctx.tenantId); // démarre l'essai gratuit à l'inscription
-  return { shopId: id, created: true };
+  return { shopId, created: true };
 }
 
 export async function createShop(store: Store, ctx: Ctx, b: { name: string; address?: string; city?: string; phone?: string; legal?: string; vatRatePct?: number }) {
@@ -92,6 +94,8 @@ export async function createStaffAccount(store: Store, tenantId: string, actorId
 async function ownStaff(store: Store, ctx: Ctx, userId: unknown) {
   const s = await store.get("staff", String(userId ?? ""));
   if (!s || s.tenantId !== ctx.tenantId) throw new HttpError(404, "Employé introuvable");
+  const m = await store.membership(ctx.tenantId, String(userId)); // la fiche doit correspondre à un vrai membre de l'équipe, jamais au propriétaire
+  if (m && m.roles.includes("owner")) throw new HttpError(403, "Le propriétaire ne se gère pas comme un employé");
   return s;
 }
 
