@@ -1,6 +1,7 @@
 @import "tailwindcss";
-/* Police de l'application : Goudy Old Style (un seul graisse, embarquée : fonctionne hors ligne). Pas de faux gras : la hiérarchie passe par la taille et la couleur. */
-@font-face { font-family: "Goudy Old Style"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("./assets/fonts/GoudyOldStyle.woff") format("woff"); }
+/* Polices de l'application : Goudy Old Style (texte courant, graisses 100–500) et Rogbold (tout ce qui est en gras : graisses 600–900). Même famille déclarée deux fois : le navigateur choisit le fichier selon la graisse, sans faux gras. Embarquées : hors ligne. */
+@font-face { font-family: "Goudy Old Style"; font-style: normal; font-weight: 100 500; font-display: swap; src: url("./assets/fonts/GoudyOldStyle.woff") format("woff"); }
+@font-face { font-family: "Goudy Old Style"; font-style: normal; font-weight: 600 900; font-display: swap; src: url("./assets/fonts/Rogbold.woff") format("woff"); }
 /* Dogui Mart Pro — système de design. Toutes les couleurs passent par ces jetons ; deux thèmes (clair par défaut, sombre). Contrastes vérifiés par scripts/contrast.mjs. */
 :root, [data-theme="light"] {
   --bg: #f5f7fa; --surface: #ffffff; --surface-2: #eef2f7; --subtle: #eef2f7;

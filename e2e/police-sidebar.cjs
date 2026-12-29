@@ -5,6 +5,8 @@ const { start } = require("./harness.cjs");
   await page.setViewportSize({ width: 1280, height: 800 }); await page.goto(h.url("accueil")); await page.waitForSelector("aside[aria-label=Espaces]", { timeout: 15000 }); await page.waitForTimeout(800);
   const f = await page.evaluate(async () => { await document.fonts.ready; return { loaded: document.fonts.check('16px "Goudy Old Style"'), body: getComputedStyle(document.body).fontFamily, faces: [...document.fonts].filter((x) => x.family.includes("Goudy")).map((x) => x.status) }; });
   ok(f.loaded && f.body.startsWith('"Goudy Old Style"') && f.faces.includes("loaded"), `police chargée (${f.body.slice(0, 40)} · ${f.faces})`);
+  const g = await page.evaluate(async () => { await document.fonts.load('600 16px "Goudy Old Style"'); return [...document.fonts].filter((x) => x.family.includes("Goudy")).map((x) => x.weight + ":" + x.status); });
+  ok(g.length === 2 && g.every((x) => x.endsWith("loaded")), `Goudy (texte) et Rogbold (gras) chargées : ${g}`);
   ok(await page.locator("aside[aria-label=Espaces] [data-active=true]").count() === 1, "un seul module actif marqué dans la barre");
   await page.screenshot({ path: "e2e/out/sidebar-ouverte.png" });
   await page.getByRole("button", { name: "Replier le menu" }).click(); await page.waitForTimeout(500); await page.screenshot({ path: "e2e/out/sidebar-repliee.png" });
