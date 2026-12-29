@@ -18,7 +18,7 @@ beforeAll(async () => {
   keys = generateKeys({ passphrase: PASS, bits: 2048 }); other = generateKeys({ passphrase: PASS, bits: 2048 });
   src = new MemoryStore(); await src.grant(T, "own", ["owner"], []);
   const shop = (await run("own", "shop.create", "", { name: "Dakar" })).body.data.shopId as string;
-  const p = (await run("own", "entity.save", shop, { table: "products", data: { name: "Riz", price: 1000 } })).body.data;
+  const p = (await run("own", "entity.save", shop, { table: "products", data: { name: "Marqueur-Secret-Zq81937", price: 1000 } })).body.data;
   await run("own", "stock.adjust", shop, { productId: p.id, counted: 20 });
   await run("own", "checkout", shop, { clientId: "sale-bak-000001", lines: [{ productId: p.id, qty: 2 }], payments: [{ method: "cash", amount: 2000 }] });
   await run("stranger", "staff.create", "", {}); // refus journalisé
@@ -41,8 +41,8 @@ describe("chiffrement (primitives standard)", () => {
 
 describe("sauvegarde : aucune donnée en clair", () => {
   it("seul le manifeste est lisible ; il ne contient ni ligne ni nom de client", () => {
-    for (const [n, t] of files) { if (n === "manifest.json" || n === "manifest.sig") continue; expect(t, n).not.toContain("Riz"); expect(t, n).not.toContain(T); }
-    const m = files.get("manifest.json")!; expect(m).not.toContain("Riz"); expect(m).toContain("tables/sales.json.enc");
+    for (const [n, t] of files) { if (n === "manifest.json" || n === "manifest.sig") continue; expect(t, n).not.toContain("Marqueur-Secret-Zq81937"); expect(t, n).not.toContain(T); }
+    const m = files.get("manifest.json")!; expect(m).not.toContain("Marqueur-Secret-Zq81937"); expect(m).toContain("tables/sales.json.enc");
   });
   it("une entrée du manifeste est une empreinte réelle du fichier", () => { const m = JSON.parse(files.get("manifest.json")!); for (const f of m.files) expect(sha256(files.get(f.name)!)).toBe(f.sha256); expect(m.files.length).toBe(Object.keys(TABLES).length); });
   it("nom de table dangereux refusé à la construction", () => { expect(() => buildBackup({ "../evil": [] }, { publicPem: keys.encryptionPublic })).toThrow(); });
@@ -56,7 +56,7 @@ describe("vérification d'une sauvegarde (SEC-C5-07/08)", () => {
   it("manifeste modifié : signature invalide", () => { const f = clone(files); f.set("manifest.json", f.get("manifest.json")!.replace("cloud", "autre")); expect(check(f).problems.join()).toContain("signature du manifeste invalide"); });
   it("signature absente alors qu'une clé de signature est exigée : refusé", () => { const f = clone(files); f.delete("manifest.sig"); expect(check(f).problems).toContain("signature du manifeste absente"); });
   it("signature d'un autre : refusé", () => { expect(check(files, { signingPublicPem: other.signingPublic }).ok).toBe(false); });
-  it("mauvaise clé de déchiffrement : refusé, sans fuite de contenu", () => { const v = check(files, { privatePem: other.encryptionPrivate }); expect(v.ok).toBe(false); expect(v.problems[0]).toContain("déchiffrement impossible"); expect(JSON.stringify(v)).not.toContain("Riz"); });
+  it("mauvaise clé de déchiffrement : refusé, sans fuite de contenu", () => { const v = check(files, { privatePem: other.encryptionPrivate }); expect(v.ok).toBe(false); expect(v.problems[0]).toContain("déchiffrement impossible"); expect(JSON.stringify(v)).not.toContain("Marqueur-Secret-Zq81937"); });
   it("nombre de lignes falsifié dans le manifeste (avec empreinte recalculée) : refusé", () => {
     const f = clone(files); const m = JSON.parse(f.get("manifest.json")!); m.files.find((x: any) => x.table === "sales").rows += 5; f.set("manifest.json", JSON.stringify(m, null, 2)); f.delete("manifest.sig"); expect(verifyBackup(f, { privatePem: keys.encryptionPrivate, passphrase: PASS }).problems.join()).toContain("nombre de lignes incohérent");
   });
