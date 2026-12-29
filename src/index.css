@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Police de l'application : Goudy Old Style (un seul graisse, embarquée : fonctionne hors ligne). Pas de faux gras : la hiérarchie passe par la taille et la couleur. */
+@font-face { font-family: "Goudy Old Style"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("./assets/fonts/GoudyOldStyle.woff") format("woff"); }
 /* Dogui Mart Pro — système de design. Toutes les couleurs passent par ces jetons ; deux thèmes (clair par défaut, sombre). Contrastes vérifiés par scripts/contrast.mjs. */
 :root, [data-theme="light"] {
   --bg: #f5f7fa; --surface: #ffffff; --surface-2: #eef2f7; --subtle: #eef2f7;
@@ -35,7 +37,7 @@
   --color-ok: var(--ok); --color-warn: var(--warn); --color-bad: var(--bad); --color-info: var(--info);
   --color-nav: var(--nav-bg); --color-nav-text: var(--nav-text); --color-nav-muted: var(--nav-muted); --color-nav-active: var(--nav-active-bg); --color-nav-line: var(--nav-line); --color-nav-hover: var(--nav-hover);
   --color-tech: var(--tech); --color-tech-text: var(--tech-text); --color-gold: var(--gold); --color-gold-text: var(--gold-text); --color-gold-ink: var(--gold-ink); --color-gold-soft: var(--gold-soft); --color-brand: var(--brand);
-  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-sans: "Goudy Old Style", "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --text-sm: 1rem; --text-sm--line-height: 1.5rem;
   --color-ok-bg: var(--ok-bg); --color-warn-bg: var(--warn-bg); --color-bad-bg: var(--bad-bg); --color-info-bg: var(--info-bg);
 }
@@ -53,7 +55,7 @@
 .fade-in { animation: dmp-fade var(--dur-base) var(--ease-out) backwards; }
 .dots { display: inline-flex; gap: 3px; } .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: dmp-dot 1.2s infinite; } .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
 html, body, #root { height: 100%; }
-body { background: var(--bg); color: var(--main); font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 1rem; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+body { background: var(--bg); color: var(--main); font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 1.0625rem; font-synthesis: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 h1, h2 { letter-spacing: -.01em; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
@@ -162,3 +164,14 @@ aside[aria-label="Espaces"] :focus-visible { outline-color: #ffffff; } /* anneau
   label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-height: 2.5rem; align-items: center; }
   input[type="checkbox"], input[type="radio"] { width: 1.25rem; height: 1.25rem; }
 }
+
+/* Barre latérale (lot P) : fond en dégradé, séparateurs fins, module actif = barre dorée + teinte, icônes en pastilles. */
+.dmp-rail { background: linear-gradient(180deg, color-mix(in srgb, var(--nav-bg) 100%, #000 0%) 0%, color-mix(in srgb, var(--nav-bg) 82%, #000) 100%); border-right: 1px solid var(--nav-line); letter-spacing: .01em; }
+.dmp-rail .dmp-nav-label { font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; color: var(--nav-muted); padding: .25rem .75rem .5rem; }
+.dmp-rail .dmp-nav-item { position: relative; }
+.dmp-rail .dmp-nav-item[aria-current="page"], .dmp-rail .dmp-nav-item[data-active="true"] { background: color-mix(in srgb, #ffffff 11%, transparent); color: #fff; }
+.dmp-rail .dmp-nav-item[data-active="true"]::before { content: ""; position: absolute; left: -.75rem; top: 20%; bottom: 20%; width: 4px; border-radius: 0 4px 4px 0; background: var(--gold); }
+.dmp-rail .dmp-nav-ico { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: .6rem; background: color-mix(in srgb, #ffffff 7%, transparent); flex-shrink: 0; }
+.dmp-rail .dmp-nav-item[data-active="true"] .dmp-nav-ico { background: var(--gold); color: var(--gold-ink); }
+.dmp-rail .dmp-nav-item:hover .dmp-nav-ico { background: color-mix(in srgb, #ffffff 14%, transparent); }
+.dmp-rail .dmp-nav-item[data-active="true"]:hover .dmp-nav-ico { background: var(--gold); }

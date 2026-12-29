@@ -57,10 +57,11 @@ function LayoutInner() {
   const [navPref, setNavPref] = usePersistedState(`dmp.pref.${session?.tenantId ?? "x"}.nav`, { collapsed: false }); const collapsed = navPref.collapsed;
   return (
     <div className="h-full flex flex-col md:flex-row pt-[env(safe-area-inset-top)]">
-      {wide && <aside aria-label="Espaces" className={`d3-rail-w flex flex-col shrink-0 bg-nav text-nav-text overflow-y-auto overflow-x-hidden ${collapsed ? "w-[4.5rem]" : "w-72"}`}>
+      {wide && <aside aria-label="Espaces" className={`d3-rail-w dmp-rail flex flex-col shrink-0 bg-nav text-nav-text overflow-y-auto overflow-x-hidden ${collapsed ? "w-[4.5rem]" : "w-72"}`}>
         <Link to="/accueil" className={`flex items-center gap-2.5 py-3.5 text-white ${collapsed ? "justify-center px-2" : "px-4"}`}><MarkInline size={collapsed ? 28 : 30} />{!collapsed && <Wordmark size={17} />}<span className="sr-only">Accueil</span></Link>
         {!collapsed && <ShopCard name={shopName} online={online} pending={pending} />}
-        <nav key={collapsed ? "rail" : "full"} aria-label="Navigation principale" className={`d3-unfold-x flex flex-col gap-0.5 ${collapsed ? "items-center p-2" : "p-3 min-w-[18rem]"}`}>
+        <nav key={collapsed ? "rail" : "full"} aria-label="Navigation principale" className={`d3-unfold-x flex flex-col gap-1 ${collapsed ? "items-center p-2" : "p-3 min-w-[18rem]"}`}>
+          {!collapsed && <p className="dmp-nav-label" aria-hidden="true">Menu</p>}
           {modules.map((m) => <ModuleLink key={m.id} m={m} active={activeId === m.id} collapsed={collapsed} />)}
         </nav>
         <button type="button" className={`mt-auto flex items-center gap-2 border-t border-nav-line text-nav-muted hover:text-white hover:bg-nav-hover text-sm min-h-12 ${collapsed ? "justify-center" : "px-4"}`} aria-expanded={!collapsed} aria-label={collapsed ? "Déplier le menu" : "Replier le menu"} onClick={() => setNavPref({ collapsed: !collapsed })}>{collapsed ? <PanelLeftOpen size={18} /> : <><PanelLeftClose size={18} />Réduire le menu</>}</button>
@@ -115,12 +116,12 @@ function NavLink({ to, label, icon: I, active, disabled }: { to: string; label: 
 /** Entrée de module (kit) : actif en or, MASTER DOGUI distingué (anneau or, symbole cerveau) ; replié : icône seule avec nom accessible. */
 function ModuleLink({ m, active, collapsed }: { m: KitModule; active: boolean; collapsed: boolean }) {
   const master = useMasterModal(); const I = m.icon; const isMaster = m.id === "master";
-  const cls = `flex items-center gap-3 rounded-xl text-[0.9375rem] transition-colors ${collapsed ? "justify-center w-11 h-10" : "px-3 min-h-9 w-full"} ${active ? "bg-gold text-gold-ink font-semibold shadow-[var(--shadow-card)]" : isMaster ? "my-1 text-white font-semibold ring-1 ring-[color-mix(in_srgb,var(--gold)_70%,transparent)] bg-nav-hover hover:bg-nav-active" : "text-nav-text hover:bg-nav-hover"}`;
-  const icon = isMaster ? <img src={`${import.meta.env.BASE_URL}master-icon.svg`} width={22} height={22} alt="" aria-hidden="true" className="shrink-0 rounded-md" /> : <I size={20} aria-hidden="true" className="shrink-0" />;
+  const cls = `dmp-nav-item flex items-center gap-3 rounded-xl text-[1rem] transition-colors ${collapsed ? "justify-center w-11 h-11" : "pl-1.5 pr-3 min-h-11 w-full"} ${active ? "text-white" : isMaster ? "my-1 text-white ring-1 ring-[color-mix(in_srgb,var(--gold)_70%,transparent)] bg-nav-hover hover:bg-nav-active" : "text-nav-text hover:bg-nav-hover"}`;
+  const icon = <span className="dmp-nav-ico">{isMaster ? <img src={`${import.meta.env.BASE_URL}master-icon.svg`} width={22} height={22} alt="" aria-hidden="true" className="shrink-0 rounded-md" /> : <I size={19} aria-hidden="true" className="shrink-0" />}</span>;
   const body = <>{icon}{!collapsed && <span className="truncate">{m.label}</span>}</>;
   const a11y = collapsed ? { "aria-label": m.label, title: m.label } : {};
-  if (m.modal) return <button type="button" className={`${cls} text-left`} aria-haspopup="dialog" onClick={() => master.open()} {...a11y} aria-label={m.label}>{body}</button>;
-  return <Link to={m.to as never} search={(m.onglet ? { onglet: m.onglet } : {}) as never} className={cls} aria-current={active ? "page" : undefined} {...a11y}>{body}</Link>;
+  if (m.modal) return <button type="button" className={`${cls} text-left`} aria-haspopup="dialog" data-active={active ? "true" : undefined} onClick={() => master.open()} {...a11y} aria-label={m.label}>{body}</button>;
+  return <Link to={m.to as never} search={(m.onglet ? { onglet: m.onglet } : {}) as never} className={cls} data-active={active ? "true" : undefined} aria-current={active ? "page" : undefined} {...a11y}>{body}</Link>;
 }
 
 /** Carte boutique (haut de la barre latérale) : nom de la boutique active et état réel de la connexion. */
