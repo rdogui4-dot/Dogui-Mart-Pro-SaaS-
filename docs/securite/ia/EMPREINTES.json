@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "approvedAt": "2026-12-29",
+  "note": "Empreintes SHA-256 (fins de ligne normalisées) des ressources IA approuvées. À régénérer (npm run ia:empreintes) UNIQUEMENT après relecture humaine du changement.",
+  "files": {
+    ".github/CODEOWNERS": "545ebd25d1974ae72826ba1116df2fe0729fe4906b2c4e9baa8d7a2ea85517cd",
+    ".github/dependabot.yml": "a94edd132e8087c0e006a8e31908378563ff4772b4b9363ac6786846a7573fd1",
+    ".github/workflows/bilan-securite.yml": "051b46c8912045ff0ac978571840042ed6aa0942d2e2910f69e077c41ca0cab5",
+    ".github/workflows/ci.yml": "69fa2794df3d19e0c628fb61bfadce34646a55342342bd268280e172d2c4202a",
+    ".github/workflows/desktop.yml": "f275576962ec6b1377741318fa3318ec32b3db51f15acf6a27d4a63850fa1046",
+    ".github/workflows/publish.yml": "362f230ef6a301a7333d1a621c8761612704d14299d85dca225b36617b3f5f8e",
+    ".github/workflows/securite.yml": "38ae0ad155af275a37fe7b17d00239f52d378856e0dfcf87c9d257be828af640",
+    ".github/workflows/surveillance.yml": "56fcd3f5af2b82c6a3f7ffbcf06fb919a39b46134a1bfbba766a552569e2fad6",
+    "CLAUDE.md": "4c3c24e20d3b493856210992cfc1f1921f4782ad4eddcde7eb871fd54899d132",
+    "docs/securite/ia/inventaire.json": "bb0149c5784c489cc4fbfe79518c0f4988c44e4d9ec64d91873646c7db399ac6",
+    "docs/securite/ia/INVENTAIRE.md": "acc225e25af19bcb95456e4a64e85efad5b7f89d47c830d86ad4a16b313366b3",
+    "docs/securite/ia/POLITIQUE-IA.md": "fa81586dbeb30612d6ee30a3614d404c510265c89123c62820f7a38f09c2c9f0",
+    "docs/securite/ia/REVUE-INITIALE.md": "0077d8a5099c22f878fda8fa9873e8556a6c2401edb80f048d721fe5801f0730",
+    "scripts/ia-empreintes-lib.ts": "8b54252dc66c3113f980e096047e965a6fef04f2b59ccbf4e56ad58d1e1e8b4a",
+    "scripts/ia-empreintes.ts": "242d0b1ef59cf68b2625901168acc10561ff6ddedce39a0051efc29b528d2ba3",
+    "scripts/ia-scan-lib.test.ts": "0c8eb9ba8956f6fa2862461a811ea6a8ef3d51c2a21bf992ea57be9d45062960",
+    "scripts/ia-scan-lib.ts": "e465d8b43b3ddf6b07e6ac7c1e0172d86f18c8ee29f9ff13a1ce85bbe574dec6",
+    "scripts/ia-scan.ts": "ee1fb39ac639f5aec2a5f76443bfdfe49f153372a33a69e6b160a74ce51cda94"
+  }
+}
