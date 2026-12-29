@@ -60,8 +60,8 @@ export async function checkout(store: Store, ctx: Ctx, input: CheckoutInput) {
   if (saleId.length < 8) throw new HttpError(400, "clientId invalide");
 
   const existing = await store.get("sales", saleId);
+  if (existing && (existing.tenantId !== ctx.tenantId || existing.shopId !== ctx.shopId)) throw new HttpError(409, "Identifiant déjà utilisé"); // d'abord l'appartenance : jamais de numéro ni d'existence révélés à un autre commerce
   if (existing && existing.status === "paid") return { saleId, number: existing.number, duplicate: true };
-  if (existing && (existing.tenantId !== ctx.tenantId || existing.shopId !== ctx.shopId)) throw new HttpError(409, "Identifiant déjà utilisé");
 
   // La date vient du téléphone (vente faite hors ligne) : on la borne pour qu'elle ne puisse fausser ni les rapports ni la comptabilité.
   const nowMs = Date.now();
@@ -267,6 +267,7 @@ export async function checkout(store: Store, ctx: Ctx, input: CheckoutInput) {
   }
   // 2) Client, points
   let redeem = 0; const lrules = customer ? await loyaltyRulesOf(store, ctx) : undefined;
+  if (input.redeemPoints !== undefined && input.redeemPoints !== null && !(Number.isFinite(Number(input.redeemPoints)) && Number(input.redeemPoints) >= 0)) throw new HttpError(400, "Points à utiliser invalides");
   if (input.redeemPoints && customer) {
     redeem = Math.min(Math.floor(input.redeemPoints), redeemablePoints(Number(customer.points ?? 0), total, lrules));
     total -= redeem * lrules!.redeemCfaPerPoint;
@@ -277,6 +278,7 @@ export async function checkout(store: Store, ctx: Ctx, input: CheckoutInput) {
   const refOf = (p: { reference?: unknown }) => { const r = String(p.reference ?? "").trim(); if (/[\u0000-\u001f]/.test(r) || r.length > 64) throw new HttpError(400, "Référence de paiement invalide"); return r; };
   const verified = new Map<number, boolean>(); const refs = new Map<number, string>(); const voucherUses: { code: string; amount: number; slot: number }[] = []; const refClaims: { method: string; ref: string; original: string; amount: number }[] = [];
   for (const [pi, p] of input.payments.entries()) {
+    if (!(Number.isFinite(Number(p.amount)) && Number(p.amount) > 0)) throw new HttpError(400, "Montant de paiement invalide : il doit être strictement positif"); // jamais de montant négatif ou nul (dette effacée, bon recrédité)
     const ref = refOf(p); if (ref) refs.set(pi, ref);
     if (p.method === ("voucher" as PaymentMethod)) { // bon d'achat / avoir : code obligatoire, solde et titulaire vérifiés côté serveur
       if (!proPos) throw new HttpError(402, "Les bons d'achat sont réservés à la formule Pro."); if (!ref) throw new HttpError(400, "Saisissez le code du bon d'achat");
