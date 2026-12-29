@@ -31,6 +31,19 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: sbom-cyclonedx, path: sbom-cyclonedx.json, retention-days: 90 }
 
+  ressources-ia:
+    name: Ressources IA (scanner et empreintes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Scanner de ressources IA (échec sur Unicode caché ; le reste est à relire par une personne)
+        run: npm run ia:scan
+      - name: Empreintes des ressources IA approuvées (échec si une ressource change sans mise à jour relue)
+        run: npm run ia:verifier
+
   codeql:
     name: Analyse statique (CodeQL)
     runs-on: ubuntu-latest

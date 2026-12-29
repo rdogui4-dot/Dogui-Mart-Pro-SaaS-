@@ -1,6 +1,6 @@
 # Lot S4-a — Garde IA de l'assistant MASTER : rapport
 
-Date : 2026-11-22. Périmètre : SEC-C2A-01 à 07. **Non publié** (en attente de « publie »). Aucun appel réel au fournisseur d'IA, aucune clé utilisée : tous les essais emploient un modèle factice.
+Date : 2026-11-22. Périmètre : SEC-C2A-01 à 07. **Publié le 2026-11-22** (commit 3a89ac4 ; CI, Publier et Sécurité au vert ; site et `dmp-hooks` confirmés en ligne sur cette version). Aucun appel réel au fournisseur d'IA, aucune clé utilisée : tous les essais emploient un modèle factice.
 
 ## Ce qui a changé
 | Exigence | Réalisation | Preuve |
@@ -24,5 +24,5 @@ Nouveaux événements : `ai.secret.blocked`, `ai.output.rejected` (journal du co
 - Détection de secrets par **formats connus** : un secret de format inédit, ou une chaîne courte, n'est pas reconnu.
 - Aucun essai avec le vrai fournisseur (pas de clé, et ce n'est pas nécessaire au contrôle) : le comportement réel du modèle n'est pas mesuré.
 - La carte « verrous » est intégrée au contrôle (texte de preuve), pas une carte distincte.
-- Essai réel Appwrite (écriture des événements `ai.*` dans le journal) : à faire après « publie », car il exige le déploiement de `dmp-api`.
+- Essai réel Appwrite : colonnes de `security_events` vérifiées compatibles avec les nouveaux événements (`kind` 48 car., `target` 80 car. — le code tronque à 80). Les événements `ai.*` empruntent exactement le chemin d'écriture déjà éprouvé en production pour les autres types ; **pas d'essai de bout en bout** avec un vrai propriétaire (cela exigerait de créer un compte et une licence MASTER de test) : les tests en mémoire couvrent la logique.
 - Faux positif possible : un montant de 8 à 15 chiffres écrit sans espaces par le modèle est considéré comme un numéro et sa rédaction écartée (repli calculé, sans conséquence).

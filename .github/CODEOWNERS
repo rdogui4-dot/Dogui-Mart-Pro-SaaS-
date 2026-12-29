@@ -1,0 +1,8 @@
+# Ressources qui pilotent des agents ou du code exécuté en production : relecture du propriétaire (effective si la règle de branche exige la revue des propriétaires de code).
+/CLAUDE.md @rdogui4-dot
+/.claude/ @rdogui4-dot
+/.github/ @rdogui4-dot
+/docs/securite/ia/ @rdogui4-dot
+/scripts/ia-* @rdogui4-dot
+/functions/dmp-api/src/ai-gemini.ts @rdogui4-dot
+/src/domain/ai-guard.ts @rdogui4-dot
