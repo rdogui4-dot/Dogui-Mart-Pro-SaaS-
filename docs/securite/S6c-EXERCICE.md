@@ -36,6 +36,8 @@ $env:BACKUP_PRIVATE_KEY_FILE = "C:\dogui-cles\sauvegarde-chiffrement-privee.pem"
 $env:BACKUP_SIGNING_PUBLIC_KEY_FILE = "C:\dogui-cles\sauvegarde-signature-publique.pem"
 npm run sauvegarde:verifier -- C:\dogui-sauvegardes\2026-12-29
 ```
+Depuis S8-c : la signature est **obligatoire** (export sans `BACKUP_SIGNING_KEY_FILE` et vérification sans `BACKUP_SIGNING_PUBLIC_KEY_FILE` sont refusés) et une sauvegarde de plus de 45 jours est refusée (`BACKUP_MAX_AGE_DAYS=90` pour changer la limite, `illimite` pour restaurer volontairement une date ancienne).
+
 Attendu : « Sauvegarde conforme : empreintes, déchiffrement, nombre de lignes, restauration à blanc et chaîne des journaux vérifiés. »
 
 ## 6. Ce que vous me transmettez

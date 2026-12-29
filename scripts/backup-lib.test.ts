@@ -12,7 +12,7 @@ let dump: Dump; let files: BackupFiles; let src: MemoryStore;
 const T = "tenantbak001";
 const run = (user: string, action: string, shop: string, payload: unknown = {}) => handle(src, user, { action, tenantId: T, shopId: shop, payload }, { admins: [] }) as Promise<{ status: number; body: any }>;
 const clone = (f: BackupFiles): BackupFiles => new Map(f);
-const check = (f: BackupFiles, extra: object = {}) => verifyBackup(f, { privatePem: keys.encryptionPrivate, passphrase: PASS, signingPublicPem: keys.signingPublic, ...extra });
+const check = (f: BackupFiles, extra: object = {}) => verifyBackup(f, { privatePem: keys.encryptionPrivate, passphrase: PASS, signingPublicPem: keys.signingPublic, now: new Date("2026-12-29T12:00:00Z"), ...extra });
 
 beforeAll(async () => {
   keys = generateKeys({ passphrase: PASS, bits: 2048 }); other = generateKeys({ passphrase: PASS, bits: 2048 });
@@ -45,12 +45,25 @@ describe("sauvegarde : aucune donnée en clair", () => {
     const m = files.get("manifest.json")!; expect(m).not.toContain("Marqueur-Secret-Zq81937"); expect(m).toContain("tables/sales.json.enc");
   });
   it("une entrée du manifeste est une empreinte réelle du fichier", () => { const m = JSON.parse(files.get("manifest.json")!); for (const f of m.files) expect(sha256(files.get(f.name)!)).toBe(f.sha256); expect(m.files.length).toBe(Object.keys(TABLES).length); });
-  it("nom de table dangereux refusé à la construction", () => { expect(() => buildBackup({ "../evil": [] }, { publicPem: keys.encryptionPublic })).toThrow(); });
+  it("nom de table dangereux refusé à la construction", () => { expect(() => buildBackup({ "../evil": [] }, { publicPem: keys.encryptionPublic, signingPrivatePem: keys.signingPrivate, signingPassphrase: PASS })).toThrow(); });
 });
 
 describe("vérification d'une sauvegarde (SEC-C5-07/08)", () => {
   it("sauvegarde intacte : conforme, lignes comptées, aucune alerte de signature", () => { const v = check(files); expect(v.problems).toEqual([]); expect(v.ok).toBe(true); expect(v.tables).toBe(Object.keys(TABLES).length); expect(v.rows).toBeGreaterThan(8); expect(v.createdAt).toBe("2026-12-29T10:00:00.000Z"); expect(v.warnings).toEqual([]); });
-  it("sans clé de signature : conforme mais l'authenticité est signalée comme NON vérifiée", () => { const v = verifyBackup(files, { privatePem: keys.encryptionPrivate, passphrase: PASS }); expect(v.ok).toBe(true); expect(v.warnings.join()).toContain("authenticité non vérifiée"); });
+  it("sans clé publique de signature : REFUSÉ (S8-c) — une sauvegarde forgée ne passe plus pour conforme", () => { const v = verifyBackup(files, { privatePem: keys.encryptionPrivate, passphrase: PASS, now: new Date("2026-12-29T12:00:00Z") }); expect(v.ok).toBe(false); expect(v.problems.join()).toContain("clé publique de signature obligatoire"); expect(v.dump).toBeNull(); });
+  it("construire une sauvegarde sans clé de signature est impossible", () => { expect(() => buildBackup({ shops: [] }, { publicPem: keys.encryptionPublic } as never)).toThrow(/Signature obligatoire/); });
+  it("sauvegarde forgée par un tiers (chiffrée avec la clé publique, mais signée par une autre clé ou non signée) : refusée", () => {
+    const other = generateKeys({ passphrase: "autre-phrase-secrete" });
+    const forged = buildBackup({ shops: [{ $id: "x", tenantId: "t" }] }, { publicPem: keys.encryptionPublic, signingPrivatePem: other.signingPrivate, signingPassphrase: "autre-phrase-secrete", now: new Date("2026-12-29T10:00:00Z") });
+    expect(check(forged).ok).toBe(false); const unsigned = clone(files); unsigned.delete("manifest.sig"); expect(check(unsigned).problems).toContain("signature du manifeste absente");
+  });
+  it("fraîcheur : une sauvegarde de plus de 45 jours est refusée (rejeu), sauf levée explicite ; une date future est refusée", () => {
+    const later = new Date("2027-03-01T00:00:00Z"); const old = check(files, { now: later }); expect(old.ok).toBe(false); expect(old.problems.join()).toContain("trop ancienne");
+    expect(check(files, { now: later, maxAgeDays: null }).ok).toBe(true); expect(check(files, { now: later, maxAgeDays: 90 }).ok).toBe(true);
+    expect(check(files, { now: new Date("2026-12-20T00:00:00Z") }).problems.join()).toContain("futur");
+    expect(check(files, { now: new Date("2027-01-20T00:00:00Z") }).ok).toBe(true); // 22 jours : accepté
+  });
+  it("étiquette d'authentification tronquée : refusée (jamais de GCM à étiquette courte)", () => { const env = encrypt("secret", keys.encryptionPublic); expect(() => decrypt({ ...env, tag: Buffer.from(env.tag, "base64").subarray(0, 4).toString("base64") }, keys.encryptionPrivate, PASS)).toThrow(/invalide/); });
   it("fichier modifié : refusé", () => { const f = clone(files); const n = "tables/sales.json.enc"; f.set(n, f.get(n)!.replace(/.$/, (c) => (c === "}" ? " }" : "}"))); const v = check(f); expect(v.ok).toBe(false); expect(v.problems.join()).toContain("empreinte différente"); expect(v.dump).toBeNull(); });
   it("fichier manquant : refusé en le nommant", () => { const f = clone(files); f.delete("tables/products.json.enc"); expect(check(f).problems).toContain("fichier manquant : tables/products.json.enc"); });
   it("manifeste modifié : signature invalide", () => { const f = clone(files); f.set("manifest.json", f.get("manifest.json")!.replace("cloud", "autre")); expect(check(f).problems.join()).toContain("signature du manifeste invalide"); });
@@ -78,7 +91,7 @@ describe("restauration à blanc en mémoire", () => {
   });
   it("un journal de sécurité falsifié AVANT la sauvegarde est détecté à la restauration à blanc", async () => {
     const bad: Dump = JSON.parse(JSON.stringify(dump)); expect(bad.security_events!.length).toBeGreaterThan(0); bad.security_events![0]!.target = "falsifié";
-    const f = buildBackup(bad, { publicPem: keys.encryptionPublic }); const v = verifyBackup(f, { privatePem: keys.encryptionPrivate, passphrase: PASS }); expect(v.ok).toBe(true); // intégrité du fichier : oui
+    const f = buildBackup(bad, { publicPem: keys.encryptionPublic, signingPrivatePem: keys.signingPrivate, signingPassphrase: PASS, now: new Date("2026-12-29T10:00:00Z") }); const v = check(f); expect(v.ok).toBe(true); // intégrité du fichier : oui
     const { report } = await restoreToMemory(v.dump!); expect(report.ok).toBe(false); expect(report.problems.join()).toContain("journal de sécurité rompu"); // contenu altéré : non
   });
   it("identifiant en double ou ligne sans identifiant : signalé", async () => {
@@ -88,5 +101,5 @@ describe("restauration à blanc en mémoire", () => {
 });
 
 describe("ne pas confondre clé de chiffrement et clé de signature", () => {
-  it("une paire RSA quelconque ne signe pas le manifeste ; le format ed25519 est requis", () => { const rsa = generateKeyPairSync("rsa", { modulusLength: 2048, publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } }); const f = buildBackup({ shops: [] }, { publicPem: keys.encryptionPublic }); expect(verifyBackup(f, { privatePem: keys.encryptionPrivate, passphrase: PASS, signingPublicPem: rsa.publicKey }).ok).toBe(false); });
+  it("une paire RSA quelconque ne signe pas le manifeste ; le format ed25519 est requis", () => { const rsa = generateKeyPairSync("rsa", { modulusLength: 2048, publicKeyEncoding: { type: "spki", format: "pem" }, privateKeyEncoding: { type: "pkcs8", format: "pem" } }); const f = buildBackup({ shops: [] }, { publicPem: keys.encryptionPublic, signingPrivatePem: keys.signingPrivate, signingPassphrase: PASS }); expect(check(f, { signingPublicPem: rsa.publicKey }).ok).toBe(false); });
 });

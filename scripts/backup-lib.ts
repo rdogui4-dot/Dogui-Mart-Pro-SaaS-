@@ -30,12 +30,14 @@ export function decrypt(env: Envelope, privatePem: string, passphrase?: string):
   if (env?.v !== 1 || env.alg !== "RSA-OAEP-SHA256+AES-256-GCM") throw new Error("Format de fichier chiffré inconnu");
   const priv = createPrivateKey({ key: privatePem, passphrase });
   const key = privateDecrypt({ key: priv, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, Buffer.from(env.key, "base64"));
-  const d = createDecipheriv("aes-256-gcm", key, Buffer.from(env.iv, "base64")); d.setAuthTag(Buffer.from(env.tag, "base64"));
+  const tag = Buffer.from(env.tag, "base64"), iv = Buffer.from(env.iv, "base64"); if (tag.length !== 16 || iv.length !== 12) throw new Error("Étiquette ou vecteur d'authentification invalide"); // jamais d'étiquette tronquée
+  const d = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 }); d.setAuthTag(tag);
   return Buffer.concat([d.update(Buffer.from(env.data, "base64")), d.final()]).toString("utf8");
 }
 
 const fileName = (table: string) => `tables/${table}.json.enc`;
-export function buildBackup(dump: Dump, o: { publicPem: string; now?: Date; source?: string; signingPrivatePem?: string; signingPassphrase?: string }): BackupFiles {
+export function buildBackup(dump: Dump, o: { publicPem: string; now?: Date; source?: string; signingPrivatePem: string; signingPassphrase?: string }): BackupFiles {
+  if (!o.signingPrivatePem) throw new Error("Signature obligatoire : une sauvegarde non signée ne peut pas prouver son origine (S8-c)");
   const files: BackupFiles = new Map(); const list: ManifestFile[] = [];
   for (const table of Object.keys(dump).sort()) {
     if (!/^[a-z0-9_]{1,64}$/.test(table)) throw new Error(`Nom de table refusé : ${table.slice(0, 40)}`);
@@ -44,22 +46,28 @@ export function buildBackup(dump: Dump, o: { publicPem: string; now?: Date; sour
   }
   const manifest: Manifest = { version: 1, tool: "dmp-sauvegarde", createdAt: (o.now ?? new Date()).toISOString(), source: o.source ?? "cloud", files: list, note: "Contenu chiffré (RSA-OAEP + AES-256-GCM). Ne jamais restaurer une sauvegarde parce qu'elle est la plus récente : la vérifier d'abord (sauvegarde:verifier)." };
   const text = JSON.stringify(manifest, null, 2); files.set("manifest.json", text);
-  if (o.signingPrivatePem) files.set("manifest.sig", b64(sign(null, Buffer.from(text), createPrivateKey({ key: o.signingPrivatePem, passphrase: o.signingPassphrase }))));
+  files.set("manifest.sig", b64(sign(null, Buffer.from(text), createPrivateKey({ key: o.signingPrivatePem, passphrase: o.signingPassphrase }))));
   return files;
 }
 
 export type Verification = { ok: boolean; problems: string[]; warnings: string[]; tables: number; rows: number; createdAt: string | null; dump: Dump | null };
 /** Vérifie une sauvegarde : manifeste, signature (si clé fournie), empreintes de chaque fichier, déchiffrement authentifié, nombre de lignes déclaré. Ne lit rien d'autre que ce qu'on lui donne. */
-export function verifyBackup(files: BackupFiles, o: { privatePem: string; passphrase?: string; signingPublicPem?: string }): Verification {
+export function verifyBackup(files: BackupFiles, o: { privatePem: string; passphrase?: string; signingPublicPem?: string; now?: Date; maxAgeDays?: number | null }): Verification {
   const problems: string[] = [], warnings: string[] = []; const out: Verification = { ok: false, problems, warnings, tables: 0, rows: 0, createdAt: null, dump: null };
   const mt = files.get("manifest.json"); if (!mt) { problems.push("manifest.json absent"); return out; }
   let m: Manifest; try { m = JSON.parse(mt) as Manifest; } catch { problems.push("manifest.json illisible"); return out; }
   if (m.version !== 1 || m.tool !== "dmp-sauvegarde" || !Array.isArray(m.files)) { problems.push("manifest.json : format inconnu"); return out; }
   out.createdAt = m.createdAt;
-  if (o.signingPublicPem) {
+  if (!o.signingPublicPem) problems.push("clé publique de signature obligatoire : sans elle, une sauvegarde forgée serait déclarée conforme (S8-c)");
+  else {
     const sig = files.get("manifest.sig"); if (!sig) problems.push("signature du manifeste absente");
     else { let good = false; try { good = verify(null, Buffer.from(mt), createPublicKey(o.signingPublicPem), Buffer.from(sig, "base64")); } catch { good = false; } if (!good) problems.push("signature du manifeste invalide : sauvegarde peut-être altérée"); }
-  } else warnings.push("authenticité non vérifiée : aucune clé publique de signature fournie");
+  }
+  // Fraîcheur : une ancienne sauvegarde signée, rejouée à la place d'une récente, ne doit pas passer inaperçue (maxAgeDays: null = contrôle volontairement levé pour une restauration à une date choisie).
+  const created = Date.parse(m.createdAt), nowMs = (o.now ?? new Date()).getTime(), maxDays = o.maxAgeDays === undefined ? 45 : o.maxAgeDays;
+  if (!Number.isFinite(created)) problems.push("date de création illisible");
+  else if (created > nowMs + 24 * 3600 * 1000) problems.push("date de création dans le futur");
+  else if (maxDays !== null && nowMs - created > maxDays * 24 * 3600 * 1000) problems.push(`sauvegarde trop ancienne (${Math.floor((nowMs - created) / 86400000)} jours, maximum ${maxDays}) : vérifiez que ce n'est pas un ancien fichier rejoué`);
   const dump: Dump = {}; const seen = new Set<string>();
   for (const f of m.files) {
     if (!/^tables\/[a-z0-9_]{1,64}\.json\.enc$/.test(f.name) || f.name !== fileName(f.table)) { problems.push(`nom de fichier refusé : ${String(f.name).slice(0, 60)}`); continue; }

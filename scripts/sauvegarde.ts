@@ -42,13 +42,14 @@ if (cmd === "cles") {
   w("sauvegarde-chiffrement-privee.pem", k.encryptionPrivate, true); w("sauvegarde-chiffrement-publique.pem", k.encryptionPublic); w("sauvegarde-signature-privee.pem", k.signingPrivate, true); w("sauvegarde-signature-publique.pem", k.signingPublic);
   console.log(`Clés écrites dans ${dir}\nEmpreinte de la clé de chiffrement (publique) : ${keyFingerprint(k.encryptionPublic)}\nConservez les clés PRIVÉES et la phrase secrète HORS LIGNE, séparément (SEC-C5-01).`);
 } else if (cmd === "exporter") {
-  const pub = readFileSync(need("BACKUP_PUBLIC_KEY_FILE"), "utf8"); const sk = env.BACKUP_SIGNING_KEY_FILE ? readFileSync(env.BACKUP_SIGNING_KEY_FILE, "utf8") : undefined;
+  const pub = readFileSync(need("BACKUP_PUBLIC_KEY_FILE"), "utf8"); const sk = readFileSync(need("BACKUP_SIGNING_KEY_FILE"), "utf8");
+  if (inRepo(dir)) fail("Refusé : le dossier de sauvegarde est dans le dépôt. Choisissez un dossier HORS du dépôt.");
   console.log("Lecture du cloud (lecture seule) :"); const { dump } = await readAllRows();
   const files = buildBackup(dump, { publicPem: pub, signingPrivatePem: sk, signingPassphrase: env.BACKUP_PASSPHRASE, source: "cloud" });
   for (const [name, text] of files) { const p = join(dir, name); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text); }
-  console.log(`Sauvegarde chiffrée écrite dans ${dir} (${files.size} fichiers${sk ? ", manifeste signé" : ", NON signé"}).`);
+  console.log(`Sauvegarde chiffrée écrite dans ${dir} (${files.size} fichiers, manifeste signé).`);
 } else if (cmd === "verifier") {
-  const files = readFiles(dir); const v = verifyBackup(files, { privatePem: readFileSync(need("BACKUP_PRIVATE_KEY_FILE"), "utf8"), passphrase: env.BACKUP_PASSPHRASE, signingPublicPem: env.BACKUP_SIGNING_PUBLIC_KEY_FILE ? readFileSync(env.BACKUP_SIGNING_PUBLIC_KEY_FILE, "utf8") : undefined });
+  const files = readFiles(dir); const v = verifyBackup(files, { privatePem: readFileSync(need("BACKUP_PRIVATE_KEY_FILE"), "utf8"), passphrase: env.BACKUP_PASSPHRASE, signingPublicPem: readFileSync(need("BACKUP_SIGNING_PUBLIC_KEY_FILE"), "utf8"), maxAgeDays: env.BACKUP_MAX_AGE_DAYS === "illimite" ? null : env.BACKUP_MAX_AGE_DAYS ? Number(env.BACKUP_MAX_AGE_DAYS) : undefined });
   console.log(`Sauvegarde du ${v.createdAt ?? "?"} : ${v.tables} table(s), ${v.rows} ligne(s).`); for (const w of v.warnings) console.log(`  attention : ${w}`);
   if (!v.ok || !v.dump) { for (const p of v.problems) console.error(`  ÉCHEC : ${p}`); fail("Sauvegarde NON conforme : ne pas l'utiliser pour restaurer."); }
   const { report } = await restoreToMemory(v.dump!);
