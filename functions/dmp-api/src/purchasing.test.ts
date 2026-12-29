@@ -86,7 +86,7 @@ describe("facture fournisseur & règlement", () => {
     expect(inv.total).toBe(Math.round(14_500 * 1.18)); expect(balanced()).toBe(true);
     expect((await call("mgr", "invoice.supplier.create", { poId: "po-client-0001", invoiceId: "inv-0000-0002" })).status).toBe(409);
     const again = await ok("mgr", "invoice.supplier.create", { poId: "po-client-0001", invoiceId: "inv-0000-0001" });
-    expect(again.duplicate).toBe(true); expect(st.rows("invoices")).toHaveLength(1);
+    expect(again.duplicate).toBe(true); expect(st.rows("invoices").filter((i) => i.provisional !== true)).toHaveLength(1); expect(st.rows("invoices").filter((i) => i.provisional === true).every((i) => i.status === "void")).toBe(true); /* la facture à confirmer de la réception est remplacée, jamais supprimée */
     expect(st.rows("journal_entries").filter((e) => e.account === "401")).toHaveLength(1);
   });
   it("règlement partiel puis solde, plafonné, idempotent, écritures équilibrées", async () => {
@@ -95,7 +95,7 @@ describe("facture fournisseur & règlement", () => {
     const pay = (id: string, amount: number) => call("mgr", "invoice.supplier.pay", { invoiceId: "inv-0000-0001", paymentId: id, amount, method: "cash" });
     expect(((await pay("pay-0001-aaaa", 5000)).body as any).data).toMatchObject({ paid: 5000, status: "partial" });
     expect(((await pay("pay-0001-aaaa", 5000)).body as any).data.duplicate).toBe(true);
-    expect(st.rows("invoices")[0]!.paid).toBe(5000);
+    expect(st.rows("invoices").find((i) => i.provisional !== true)!.paid).toBe(5000);
     expect(((await pay("pay-0002-bbbb", 999_999)).body as any).data).toMatchObject({ paid: inv.total, due: 0, status: "paid" });
     expect((await pay("pay-0003-cccc", 100)).status).toBe(409);
     expect(balanced()).toBe(true);

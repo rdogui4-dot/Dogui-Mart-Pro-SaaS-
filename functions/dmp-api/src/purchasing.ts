@@ -152,6 +152,8 @@ export async function invoicePo(store: Store, ctx: Ctx, b: { poId: string; invoi
   const shop = await store.get("shops", ctx.shopId);
   const vatRatePct = Number(shop?.vatRatePct ?? 18);
   if (!duplicate) {
+    // La facture réelle remplace les factures « à confirmer » créées automatiquement aux réceptions : elles sont annulées (jamais supprimées).
+    for (const p of (await store.scan("invoices", { tenantId: ctx.tenantId, shopId: ctx.shopId, poId: po.$id }, { maxRows: 200 })).rows) if (p.provisional === true && p.status !== "void") await store.update("invoices", p.$id, { status: "void" });
     const iscales = new Map<string, number>(); for (const w of wanted) iscales.set(w.productId, scaleOf(await store.get("products", w.productId)));
     const v = validateQuantities(lines, wanted, toInvoice, (id) => iscales.get(id) ?? 0); if (!v.ok) throw new HttpError(409, v.error === "Aucune ligne" ? "Rien à facturer : réceptionnez d'abord" : v.error);
     for (const w of wanted) { const ln = lines.find((l) => lineKey(l) === lineKey(w))!; ln.invoiced = Math.round((ln.invoiced + w.qty) * 1e6) / 1e6; }

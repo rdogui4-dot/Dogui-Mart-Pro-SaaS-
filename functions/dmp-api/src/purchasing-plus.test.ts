@@ -269,36 +269,52 @@ describe("liste des commandes et des factures", () => {
   });
 });
 
-describe("facture provisoire liée à la commande", () => {
+describe("facture à confirmer créée par la réception", () => {
   const invOf = (poId: string) => st.rows("invoices").filter((i) => i.poId === poId);
-  it("valider une commande rattache une facture PROVISOIRE (montant de la commande, échéance du fournisseur) : ni dette, ni écriture comptable, ni paiement possible", async () => {
-    await ok(call("own", "purch.supplier.save", { id: SUP, name: "Grossiste Central", paymentTerms: "45 jours" })); const jBefore = st.rows("journal_entries").length; const po = await validatedPo({ transportFee: 1000 });
-    const [pf] = invOf(po); expect(pf).toMatchObject({ provisional: true, kind: "supplier", partyId: SUP, total: 18_290 }); expect(pf!.number).toMatch(/^PF-/); expect(Date.parse(String(pf!.dueAt).slice(0, 10)) - Date.parse(day())).toBe(45 * 864e5);
+  const live = (poId: string) => invOf(poId).filter((i) => i.status !== "void");
+  const all = (extra: object = {}) => [{ productId: P1, accepted: 10, ...extra }, { productId: P2, accepted: 5 }];
+  it("valider une commande ne crée AUCUNE facture ; valider la réception en crée UNE (quantités acceptées × prix de commande, frais exclus) : ni dette, ni écriture comptable, ni paiement", async () => {
+    await ok(call("own", "purch.supplier.save", { id: SUP, name: "Grossiste Central", paymentTerms: "45 jours" })); const jBefore = st.rows("journal_entries").length; const po = await validatedPo({ transportFee: 1000 }); expect(invOf(po)).toHaveLength(0);
+    const rid_ = await recOk(po, all()); const [pf] = invOf(po); expect(pf).toMatchObject({ provisional: true, auto: true, kind: "supplier", partyId: SUP, total: 17_110, vat: 2_610, receiptId: rid_, paid: 0 }); expect(pf!.number).toMatch(/^PF-/); expect(Date.parse(String(pf!.dueAt).slice(0, 10)) - Date.parse(day())).toBe(45 * 864e5);
     expect(st.rows("journal_entries").length).toBe(jBefore); const g = await ok(call("own", "purch.po.get", { id: po })); expect(g.invoicesList).toHaveLength(1); expect(g.invoicesList[0]).toMatchObject({ state: "provisional", remaining: 0 });
     expect((await ok(call("own", "purch.supplier.get", { id: SUP }))).balance).toBe(0); const l = await ok(call("ger", "purch.invoice.list", {})); expect(l.invoices).toHaveLength(1); expect(l.totals).toMatchObject({ toPay: 0, overdue: 0 });
     await err(pay(pf!.$id), 409, "provisoire"); await err(call("ger", "purch.invoice.dispute", { id: pf!.$id, reason: "Test litige" }), 409);
     const d = await ok(call("ger", "purch.dashboard", { from: day(-1), to: day(0) })); expect(d.invoices).toMatchObject({ toPay: 0, invoiced: 0 });
   });
-  it("valider deux fois ne crée qu'une facture ; une commande validée avant cette fonction est rattrapée à l'ouverture", async () => {
-    const po = await validatedPo(); await ok(call("own", "purch.po.validate", { id: po })); expect(invOf(po)).toHaveLength(1);
-    const old = await ok(call("own", "purch.po.save", poBody({ clientId: "po-ancienne01" }))); st.rows("purchase_orders").find((p) => p.$id === old.id)!.status = "validated"; expect(invOf(old.id)).toHaveLength(0);
-    const g = await ok(call("own", "purch.po.get", { id: old.id })); expect(g.invoicesList).toHaveLength(1); await ok(call("own", "purch.po.get", { id: old.id })); expect(invOf(old.id)).toHaveLength(1);
+  it("livraison partielle : une facture par réception, sur les seules quantités ACCEPTÉES (endommagé et refusé exclus) ; la TVA de la commande s'applique", async () => {
+    const po = await validatedPo({ taxRatePct: 18 }); await recOk(po, [{ productId: P1, accepted: 4, damaged: 1, refused: 1 }]); expect(live(po)).toHaveLength(1); expect(live(po)[0]).toMatchObject({ total: Math.round(2_800 * 1.18), vat: Math.round(2_800 * 0.18) });
+    await recOk(po, [{ productId: P1, accepted: 6 }, { productId: P2, accepted: 5 }]); expect(live(po)).toHaveLength(2); expect(live(po).map((i) => i.total).sort((a, c) => a - c)).toEqual([Math.round(2_800 * 1.18), Math.round(11_700 * 1.18)].sort((a, c) => a - c));
+  });
+  it("réception sans quantité acceptée (tout refusé) : aucune facture", async () => { const po = await validatedPo(); await recOk(po, [{ productId: P1, accepted: 0, refused: 3 }]); expect(invOf(po)).toHaveLength(0); });
+  it("rejouable sans doublon : revalider, bouton manuel, deux validations simultanées ne donnent qu'une facture", async () => {
+    const po = await validatedPo(); const r = await ok(rec(po, all())); await Promise.all([call("ger", "purch.receipt.validate", { id: r.id }), call("ger2", "purch.receipt.validate", { id: r.id })]); await ok(call("ger", "purch.receipt.validate", { id: r.id })); expect(invOf(po)).toHaveLength(1);
+    const again = await ok(call("ger", "purch.receipt.invoice", { id: r.id })); expect(again.created).toBe(false); expect(invOf(po)).toHaveLength(1);
+  });
+  it("reprise manuelle : une réception validée sans facture (anciennes réceptions) obtient sa facture par le bouton, jamais en masse ; brouillon refusé", async () => {
+    const po = await validatedPo(); const r = await ok(rec(po, all())); await err(call("ger", "purch.receipt.invoice", { id: r.id }), 409, "validée"); await ok(call("ger", "purch.receipt.validate", { id: r.id })); for (const i of st.rows("invoices")) await st.remove("invoices", i.$id); expect(invOf(po)).toHaveLength(0);
+    const out = await ok(call("ger", "purch.receipt.invoice", { id: r.id })); expect(out).toMatchObject({ created: true, total: 17_110 }); expect(invOf(po)).toHaveLength(1);
+  });
+  it("réception directe (page Achats, po.receive) : même facture à confirmer, rejouable", async () => {
+    const po = await validatedPo(); const receiptId = rid(); const body = { poId: po, receiptId, lines: [{ productId: P1, qty: 10 }] }; await ok(call("own", "po.receive", body)); await ok(call("own", "po.receive", body)); expect(live(po)).toHaveLength(1); expect(live(po)[0]).toMatchObject({ total: 8_260, provisional: true, receiptId });
+  });
+  it("une commande validée avant cette évolution (ancienne facture provisoire de la commande entière) : à la première réception elle est annulée et remplacée", async () => {
+    const po = await validatedPo(); st.rows("invoices").push({ $id: "fpold", tenantId: T, shopId: A, kind: "supplier", partyId: SUP, poId: po, provisional: true, status: "unpaid", total: 99, number: "PF-OLD" } as never);
+    await recOk(po, all()); expect(live(po)).toHaveLength(1); expect(live(po)[0]!.$id).not.toBe("fpold");
   });
   it("confirmer avec la vraie facture : référence, montant et dates réels ; la dette et les écritures n'apparaissent qu'à ce moment ; payable ensuite", async () => {
-    const po = await validatedPo(); const [pf] = invOf(po); const jBefore = st.rows("journal_entries").length; await err(call("ger", "purch.invoice.confirm", { id: pf!.$id, ref: "", total: 15_000 }), 400); await err(call("stk", "purch.invoice.confirm", { id: pf!.$id, ref: "F-1", total: 15_000 }), 403);
+    const po = await validatedPo(); await recOk(po, all()); const [pf] = invOf(po); const jBefore = st.rows("journal_entries").length; await err(call("ger", "purch.invoice.confirm", { id: pf!.$id, ref: "", total: 15_000 }), 400); await err(call("stk", "purch.invoice.confirm", { id: pf!.$id, ref: "F-1", total: 15_000 }), 403);
     const c = await ok(call("ger", "purch.invoice.confirm", { id: pf!.$id, ref: "FA-2026-77", total: 15_800, vat: 2_000, issuedOn: day(-1), dueOn: day(20) })); expect(c.confirmed).toBe(true); expect(st.rows("journal_entries").length).toBe(jBefore + 3); expect(balanced()).toBe(true);
     const g = (await ok(call("ger", "purch.invoice.get", { id: pf!.$id }))); expect(g).toMatchObject({ provisional: false, state: "to_pay", ref: "FA-2026-77", total: 15_800, remaining: 15_800 }); expect((await ok(call("own", "purch.supplier.get", { id: SUP }))).balance).toBe(15_800);
     await err(call("ger", "purch.invoice.confirm", { id: pf!.$id, ref: "FA-2", total: 1 }), 409, "déjà confirmée"); await ok(pay(pf!.$id, { amount: 800 })); expect((await ok(call("ger", "purch.invoice.get", { id: pf!.$id }))).remaining).toBe(15_000);
   });
-  it("tant que la facture provisoire existe, créer une seconde facture pour la même commande est refusé ; après confirmation, une facture complémentaire est possible ; doublon de référence détecté", async () => {
-    const po = await validatedPo(); const [pf] = invOf(po); await err(inv({ poId: po, ref: "X-1" }), 409, "provisoire"); await ok(call("ger", "purch.invoice.confirm", { id: pf!.$id, ref: "REF-A", total: 9_000 })); await ok(inv({ poId: po, ref: "REF-B", total: 3_000 }));
-    const po2 = await validatedPo(); const [pf2] = invOf(po2); await err(call("ger", "purch.invoice.confirm", { id: pf2!.$id, ref: "ref-a", total: 5_000 }), 409, "DOUBLON_FACTURE");
+  it("tant qu'une facture à confirmer existe, en créer une seconde pour la même commande est refusé ; après confirmation, une facture complémentaire est possible ; doublon de référence détecté", async () => {
+    const po = await validatedPo(); await recOk(po, all()); const [pf] = invOf(po); await err(inv({ poId: po, ref: "X-1" }), 409, "à confirmer"); await ok(call("ger", "purch.invoice.confirm", { id: pf!.$id, ref: "REF-A", total: 9_000 })); await ok(inv({ poId: po, ref: "REF-B", total: 3_000 }));
+    const po2 = await validatedPo(); await recOk(po2, all()); const [pf2] = invOf(po2); await err(call("ger", "purch.invoice.confirm", { id: pf2!.$id, ref: "ref-a", total: 5_000 }), 409, "DOUBLON_FACTURE");
   });
-  it("modification contrôlée de la commande : la facture provisoire suit ; annulation de la commande : elle est annulée (jamais supprimée) ; une commande avec seulement une facture provisoire reste annulable", async () => {
-    const po = await validatedPo(); await ok(call("own", "purch.po.amend", { id: po, reason: "Quantité revue", lines: [{ productId: P1, qty: 20, unitPrice: 700 }, { productId: P2, qty: 5, unitPrice: 1500 }] })); expect(invOf(po)[0]!.total).toBe(25_370);
-    await ok(call("own", "purch.po.cancel", { id: po, reason: "Fournisseur en rupture" })); expect(invOf(po)[0]).toMatchObject({ status: "void", provisional: true }); expect((await ok(call("own", "purch.po.get", { id: po }))).invoicesList[0].state).toBe("cancelled");
+  it("isolation : la facture de réception est rattachée au bon commerce et à la bonne boutique", async () => {
+    const po = await validatedPo(); await recOk(po, all()); const [pf] = invOf(po); expect(pf).toMatchObject({ tenantId: T, shopId: A }); await err(call("gerB", "purch.invoice.get", { id: pf!.$id }), 403); await err(call("gerB", "purch.invoice.get", { id: pf!.$id }, B), 404);
   });
-  it("une commande déjà confirmée facturée ne s'annule plus", async () => { const po = await validatedPo(); const [pf] = invOf(po); await ok(call("ger", "purch.invoice.confirm", { id: pf!.$id, ref: "REF-C", total: 14_500 })); await err(call("own", "purch.po.cancel", { id: po, reason: "Trop tard" }), 409); });
+  it("une commande dont la réception a une facture confirmée ne s'annule plus", async () => { const po = await validatedPo(); await recOk(po, [{ productId: P1, accepted: 2 }]); const [pf] = invOf(po); await ok(call("ger", "purch.invoice.confirm", { id: pf!.$id, ref: "REF-C", total: 1_500 })); await err(call("own", "purch.po.cancel", { id: po, reason: "Trop tard" }), 409); });
 });
 
 describe("réception d'articles suivis par lot", () => {
@@ -472,5 +488,13 @@ describe("modification d'un bon de réception (K21)", () => {
     const d = await ok(rec(po, lines(1), { deliveryNote: "BL-D" })); await err(call("ger", "purch.receipt.amend", { id: d.id, reason: "Brouillon à corriger", notes: "x" }), 409, "directement");
     await ok(call("ger", "purch.receipt.cancel", { id: d.id, reason: "Doublon" })); await err(call("ger", "purch.receipt.amend", { id: d.id, reason: "Réception annulée", notes: "x" }), 409, "annulée");
     await err(call("gerB", "purch.receipt.amend", { id: a, reason: "Autre boutique", notes: "x" }, B), 404);
+  });
+});
+
+describe("une facture à confirmer n'est une dette nulle part", () => {
+  it("échéancier (fin.dues) : rien tant qu'elle n'est pas confirmée, puis le montant confirmé", async () => {
+    const po = await validatedPo(); await recOk(po, [{ productId: P1, accepted: 10 }, { productId: P2, accepted: 5 }]); const [pf] = st.rows("invoices").filter((i) => i.poId === po);
+    expect((await ok(call("own", "fin.dues", {}))).payables.total).toBe(0);
+    await ok(call("ger", "purch.invoice.confirm", { id: pf!.$id, ref: "FA-9", total: 17_110 })); expect((await ok(call("own", "fin.dues", {}))).payables.total).toBe(17_110);
   });
 });

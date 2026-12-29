@@ -34,7 +34,7 @@ export async function consolidatedReport(store: Store, ctx: Ctx, b: { from: stri
     // Stock valorisé et ruptures : définition partagée avec le tableau de bord ; null si l'historique est trop volumineux (jamais un chiffre faux).
     const snap = await stockSnapshot(store, where, MAX_MOVES); const stockValue = snap.value, stockouts = snap.stockouts;
     const sum = (rs: Record<string, unknown>[], f: (r: Record<string, unknown>) => number) => rs.reduce((s, r) => s + f(r), 0);
-    const customerInv = invoices.rows.filter((i) => i.kind === "customer"), supplierInv = invoices.rows.filter((i) => i.kind === "supplier");
+    const customerInv = invoices.rows.filter((i) => i.kind === "customer"), supplierInv = invoices.rows.filter((i) => i.kind === "supplier" && i.provisional !== true && i.status !== "void"); /* une facture « à confirmer » n'est pas une dette */
     perShop.push({ agg, row: {
       id: String(shop.$id), name: String(shop.name ?? shop.$id),
       openCredit: sum(customers.rows, (c) => Number(c.creditBalance ?? 0)),
