@@ -54,7 +54,8 @@ export function SettingsPage() {
   const [sh, setSh] = useState({ name: "", address: "", city: "", phone: "", legal: "", vatRatePct: "18" });
   const [shMsg, setShMsg] = useState("");
   const costMethod = (isCostMethod((shop.data as { costMethod?: string } | null)?.costMethod) ? (shop.data as { costMethod: string }).costMethod : "cmup");
-  const [costMsg, setCostMsg] = useState(""); const [costBusy, setCostBusy] = useState(false);
+  const [costMsg, setCostMsg] = useState(""); const [costBusy, setCostBusy] = useState(false); const [autoMsg, setAutoMsg] = useState(""); const [autoBusy, setAutoBusy] = useState(false);
+  async function saveAutoNo(v: boolean) { setAutoMsg(""); setAutoBusy(true); try { await api(s, "shop.save", { autoInvoiceNo: v }); setAutoMsg(v ? "Numéro automatique activé." : "Numéro automatique désactivé."); await qc.invalidateQueries({ queryKey: ["shop"] }); await qc.invalidateQueries({ queryKey: ["purch-cfg"] }); } catch (x) { setAutoMsg((x as Error).message); } finally { setAutoBusy(false); } }
   const expiredPolicy = isExpiredPolicy((shop.data as { expiredPolicy?: string } | null)?.expiredPolicy) ? (shop.data as { expiredPolicy: string }).expiredPolicy : "block";
   const [polMsg, setPolMsg] = useState("");
   const [mm, setMm] = useState(""); const [mmMsg, setMmMsg] = useState("");
@@ -128,6 +129,13 @@ export function SettingsPage() {
           <button className="btn md:self-start md:px-8">Enregistrer</button>
           <Msg text={shMsg} />
         </form>
+      )}
+      {tab === "rules" && can(s, "settings") && (
+        <div className="card flex flex-col gap-2">
+          <h2 className="font-semibold">Factures fournisseurs</h2>
+          <label className="text-sm flex gap-2 items-start"><input type="checkbox" aria-label="Numéro de facture automatique" disabled={s.role !== "owner" || autoBusy} checked={(shop.data as { autoInvoiceNo?: boolean } | null)?.autoInvoiceNo === true} onChange={(e) => void saveAutoNo(e.target.checked)} /><span>Numéro de facture automatique<span className="block text-xs text-muted">Si la facture reçue n'a pas de numéro, l'application en attribue un (DMP-000001, DMP-000002…), repéré « généré ». Désactivé par défaut ; réservé au propriétaire.</span></span></label>
+          <Msg text={autoMsg} />
+        </div>
       )}
       {tab === "rules" && can(s, "settings") && (
         <div className="card flex flex-col gap-2">

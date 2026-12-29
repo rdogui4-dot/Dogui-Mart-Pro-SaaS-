@@ -2,8 +2,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryStore } from "./memory-store";
 import { handle } from "./main";
 import { stockFor } from "./checkout";
+import { TABLES } from "../../../scripts/schema.mjs";
 
-class DatedStore extends MemoryStore { override async create(t: string, id: string, tenant: string, d: Record<string, unknown>) { return super.create(t, id, tenant, { $createdAt: new Date().toISOString(), ...d }); } }
+/** Comme Appwrite : une colonne absente du schéma réel (scripts/schema.mjs) est REFUSÉE à l'écriture. */
+const columnsOf = (table: string): Set<string> => { const t = (TABLES as Record<string, { cols: { key: string }[] }>)[table]; return new Set(t ? t.cols.map((c) => c.key) : []); };
+const strict = (table: string, data: Record<string, unknown>) => { const known = columnsOf(table); if (!known.size) return; for (const k of Object.keys(data)) if (!k.startsWith("$") && !known.has(k)) throw new Error(`Colonne inconnue du schéma Appwrite : ${table}.${k}`); };
+class DatedStore extends MemoryStore {
+  override async create(t: string, id: string, tenant: string, d: Record<string, unknown>) { strict(t, d); return super.create(t, id, tenant, { $createdAt: new Date().toISOString(), ...d }); }
+  override async update(t: string, id: string, d: Record<string, unknown>) { strict(t, d); return super.update(t, id, d); }
+  override async batch(ops: Parameters<MemoryStore["batch"]>[0]) { for (const o of ops) if (o.kind !== "remove" && "data" in o && o.data) strict(o.table, o.data as Record<string, unknown>); return super.batch(ops); }
+}
 const T = "tenantpur01";
 let st: DatedStore; let A = "", B = ""; const U: Record<string, string> = {};
 const call = (user: string, action: string, payload: unknown = {}, shop = A, tenant = T) => handle(st, U[user] ?? user, { action, tenantId: tenant, shopId: shop, payload }, { admins: [] });
@@ -275,7 +283,7 @@ describe("facture à confirmer créée par la réception", () => {
   const all = (extra: object = {}) => [{ productId: P1, accepted: 10, ...extra }, { productId: P2, accepted: 5 }];
   it("valider une commande ne crée AUCUNE facture ; valider la réception en crée UNE (quantités acceptées × prix de commande, frais exclus) : ni dette, ni écriture comptable, ni paiement", async () => {
     await ok(call("own", "purch.supplier.save", { id: SUP, name: "Grossiste Central", paymentTerms: "45 jours" })); const jBefore = st.rows("journal_entries").length; const po = await validatedPo({ transportFee: 1000 }); expect(invOf(po)).toHaveLength(0);
-    const rid_ = await recOk(po, all()); const [pf] = invOf(po); expect(pf).toMatchObject({ provisional: true, auto: true, kind: "supplier", partyId: SUP, total: 17_110, vat: 2_610, receiptId: rid_, paid: 0 }); expect(pf!.number).toMatch(/^PF-/); expect(Date.parse(String(pf!.dueAt).slice(0, 10)) - Date.parse(day())).toBe(45 * 864e5);
+    const rid_ = await recOk(po, all()); const [pf] = invOf(po); expect(pf).toMatchObject({ provisional: true, kind: "supplier", partyId: SUP, total: 17_110, vat: 2_610, receiptId: rid_, paid: 0 }); expect(pf!.number).toMatch(/^PF-/); expect(Date.parse(String(pf!.dueAt).slice(0, 10)) - Date.parse(day())).toBe(45 * 864e5);
     expect(st.rows("journal_entries").length).toBe(jBefore); const g = await ok(call("own", "purch.po.get", { id: po })); expect(g.invoicesList).toHaveLength(1); expect(g.invoicesList[0]).toMatchObject({ state: "provisional", remaining: 0 });
     expect((await ok(call("own", "purch.supplier.get", { id: SUP }))).balance).toBe(0); const l = await ok(call("ger", "purch.invoice.list", {})); expect(l.invoices).toHaveLength(1); expect(l.totals).toMatchObject({ toPay: 0, overdue: 0 });
     await err(pay(pf!.$id), 409, "provisoire"); await err(call("ger", "purch.invoice.dispute", { id: pf!.$id, reason: "Test litige" }), 409);
@@ -505,5 +513,36 @@ describe("une facture à confirmer n'est une dette nulle part", () => {
     const po = await validatedPo(); await recOk(po, [{ productId: P1, accepted: 10 }, { productId: P2, accepted: 5 }]); const [pf] = st.rows("invoices").filter((i) => i.poId === po);
     expect((await ok(call("own", "fin.dues", {}))).payables.total).toBe(0);
     await ok(call("ger", "purch.invoice.confirm", { id: pf!.$id, ref: "FA-9", total: 17_110 })); expect((await ok(call("own", "fin.dues", {}))).payables.total).toBe(17_110);
+  });
+});
+
+describe("numéro de facture automatique (option du propriétaire)", () => {
+  const live = (poId: string) => st.rows("invoices").filter((i) => i.poId === poId && i.status !== "void");
+  const toConfirm = async () => { const po = await validatedPo(); await recOk(po, [{ productId: P1, accepted: 4 }]); return live(po)[0]!.$id as string; };
+  const enable = () => ok(call("own", "shop.save", { autoInvoiceNo: true }));
+  it("option désactivée (défaut) : la référence reste obligatoire, la case « sans numéro » ne suffit pas", async () => {
+    const id = await toConfirm(); expect((await ok(call("ger", "purch.config", {}))).autoInvoiceNo).toBe(false);
+    await err(call("ger", "purch.invoice.confirm", { id, ref: "", total: 3_300 }), 400, "obligatoire"); await err(call("ger", "purch.invoice.confirm", { id, ref: "", noNumber: true, total: 3_300 }), 400, "obligatoire");
+    await err(inv({ ref: "", noNumber: true }), 400, "obligatoire");
+  });
+  it("seul le propriétaire active l'option ; activée : la confirmation sans numéro attribue DMP-000001, puis DMP-000002, marqués « générés »", async () => {
+    await err(call("ger", "shop.save", { autoInvoiceNo: true }), 403); await enable(); expect((await ok(call("ger", "purch.config", {}))).autoInvoiceNo).toBe(true);
+    const a = await toConfirm(); const c1 = await ok(call("ger", "purch.invoice.confirm", { id: a, noNumber: true, total: 3_300 })); expect(c1).toMatchObject({ confirmed: true, refAuto: true, ref: "DMP-000001" });
+    const b = await toConfirm(); const c2 = await ok(call("ger", "purch.invoice.confirm", { id: b, ref: "", total: 3_400 })); expect(c2.ref).toBe("DMP-000002");
+    const g = await ok(call("ger", "purch.invoice.get", { id: a })); expect(g).toMatchObject({ ref: "DMP-000001", refAuto: true, provisional: false }); expect(st.rows("audit_log").some((x) => /supplier\.invoice\.confirm/.test(String(x.action)) && /DMP-000001/.test(String(x.detail)))).toBe(true);
+    const ev = st.rows("purchase_events").find((e) => e.entityId === a && e.kind === "confirm"); expect(String(ev?.detail)).toContain("refAuto");
+  });
+  it("référence saisie ET « sans numéro » : refusé ; une vraie référence n'est jamais remplacée ; deux confirmations simultanées : numéros distincts, sans trou", async () => {
+    await enable(); const a = await toConfirm(); await err(call("ger", "purch.invoice.confirm", { id: a, ref: "FA-1", noNumber: true, total: 3_300 }), 400, "sans numéro");
+    const ok1 = await ok(call("ger", "purch.invoice.confirm", { id: a, ref: "FA-1", total: 3_300 })); expect(ok1.refAuto).toBeUndefined(); expect(st.rows("invoices").find((i) => i.$id === a)!.refAuto).toBeUndefined();
+    const x = await toConfirm(), y = await toConfirm(); const rs = await Promise.all([call("ger", "purch.invoice.confirm", { id: x, noNumber: true, total: 3_000 }), call("ger2", "purch.invoice.confirm", { id: y, noNumber: true, total: 3_100 })]);
+    expect(rs.every((r: any) => r.status === 200), JSON.stringify(rs.map((r: any) => r.body))).toBe(true); expect(rs.map((r: any) => r.body.data.ref).sort()).toEqual(["DMP-000001", "DMP-000002"]);
+  });
+  it("saisie directe d'une facture reçue (purch.invoice.save) : même règle ; un numéro généré ne déclenche jamais « même référence » ; le même montant le même jour reste signalé", async () => {
+    await enable(); const r1 = await ok(inv({ ref: "", noNumber: true, total: 7_777 })); expect(st.rows("invoices").find((i) => i.$id === r1.id)).toMatchObject({ ref: "DMP-000001", refAuto: true });
+    await err(inv({ ref: "", noNumber: true, total: 7_777 }), 409, "DOUBLON_POSSIBLE"); const r2 = await ok(inv({ ref: "", noNumber: true, total: 8_888 })); expect(st.rows("invoices").find((i) => i.$id === r2.id)!.ref).toBe("DMP-000002");
+  });
+  it("un refus après la réservation (doublon non confirmé) ne consomme aucun numéro", async () => {
+    await enable(); await ok(inv({ ref: "", noNumber: true, total: 5_000 })); await err(inv({ ref: "", noNumber: true, total: 5_000 }), 409, "DOUBLON"); const n = await ok(inv({ ref: "", noNumber: true, total: 6_000 })); expect(st.rows("invoices").find((i) => i.$id === n.id)!.ref).toBe("DMP-000002");
   });
 });
