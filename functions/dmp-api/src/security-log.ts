@@ -16,22 +16,31 @@ const eventId = (tenantId: string, seq: number) => `se${sha(`${tenantId}|${seq}`
 // reporté dans la ligne aux seuils 10, 100, 1000, 10000 (le compteur n'entre pas dans l'empreinte).
 const WINDOW_MS = 60_000; const COUNT_MARKS = new Set([10, 100, 1000, 10_000]);
 const seen = new Map<string, { n: number; id: string }>();
-export const _resetThrottle = () => seen.clear();
+/** S8-d : plafonds anti-saturation. Les refus déclenchables par n'importe qui (sans compte, ou étranger au commerce) ne peuvent écrire qu'un nombre borné d'événements par heure et par type : au-delà, le refus est compté en mémoire mais n'est plus écrit (le journal ne se remplit pas). */
+const HOUR_MS = 3_600_000; const HOURLY_CAP: Partial<Record<EventKind, number>> = { "access.denied.unauthenticated": 120, "access.denied.not_member": 120, "access.denied.platform": 120 }; const MAX_KEYS = 20_000;
+const hourly = new Map<string, number>();
+export const _resetThrottle = () => { seen.clear(); hourly.clear(); };
 
 /** Écrit un événement dans la chaîne du commerce. **Ne lève jamais** : un défaut du journal ne doit pas faire échouer l'opération d'origine (l'erreur est écrite dans la console du serveur). */
 export async function recordSecurityEvent(store: Store, ev: SecurityEventInput): Promise<string | null> {
+  let key = "";
   try {
     if (!isEventKind(ev.kind)) throw new Error(`Événement inconnu : ${String(ev.kind)}`);
     const def = EVENT_KINDS[ev.kind]; const tenantId = def.scope === "platform" ? PLATFORM_JOURNAL : ev.tenantId;
     if (!tenantId || !/^[A-Za-z0-9_-]{1,36}$/.test(tenantId)) throw new Error("Commerce invalide pour le journal");
-    let key = ""; if (ev.throttleKey) {
+    if (ev.throttleKey) {
       const bucket = Math.floor(Date.now() / WINDOW_MS); key = `${tenantId}|${ev.kind}|${ev.throttleKey}|${bucket}`;
       if (seen.size > 5000) for (const k of seen.keys()) if (!k.endsWith(`|${bucket}`)) seen.delete(k);
-      const cur = seen.get(key); if (cur) { cur.n++; if (COUNT_MARKS.has(cur.n) && cur.id) await store.update("security_events", cur.id, { count: cur.n, lastAt: new Date().toISOString() }).catch(() => undefined); return cur.id || null; }
+      const cur = seen.get(key);
+      const cap = HOURLY_CAP[ev.kind]; if (cap !== undefined && !cur) { // nouvelle clé : on vérifie le plafond horaire et la taille de la mémoire avant d'écrire
+        const hk = `${tenantId}|${ev.kind}|${Math.floor(Date.now() / HOUR_MS)}`; const used = hourly.get(hk) ?? 0; if (hourly.size > 200) for (const k of hourly.keys()) if (!k.endsWith(`|${Math.floor(Date.now() / HOUR_MS)}`)) hourly.delete(k);
+        if (used >= cap || seen.size >= MAX_KEYS) return null; hourly.set(hk, used + 1);
+      }
+      if (cur) { cur.n++; if (COUNT_MARKS.has(cur.n) && cur.id) await store.update("security_events", cur.id, { count: cur.n, lastAt: new Date().toISOString() }).catch(() => undefined); return cur.id || null; }
       seen.set(key, { n: 1, id: "" });
     }
-    const id = await append(store, tenantId, def.severity, ev); if (key && id) seen.get(key)!.id = id; return id;
-  } catch (e) { console.error("journal de sécurité", (e as Error).message); return null; }
+    const id = await append(store, tenantId, def.severity, ev); if (key) { if (id) seen.get(key)!.id = id; else seen.delete(key); } return id; // écriture en échec : la clé n'est pas figée, le refus suivant pourra réessayer (le plafond horaire borne les tentatives)
+  } catch (e) { if (key) seen.delete(key); console.error("journal de sécurité", (e as Error).message); return null; }
 }
 
 async function append(store: Store, tenantId: string, severity: string, ev: SecurityEventInput): Promise<string | null> {
@@ -50,7 +59,7 @@ async function append(store: Store, tenantId: string, severity: string, ev: Secu
 
 export { cleanTarget };
 
-type Row = Record<string, unknown>;
+type Row = Record<string, unknown>; const TAIL = 200;
 const toRow = (r: Row): ChainRow => ({ tenantId: String(r.tenantId), seq: Number(r.seq), at: String(r.at), kind: String(r.kind), severity: String(r.severity), outcome: String(r.outcome), actorId: String(r.actorId ?? ""), actorRole: String(r.actorRole ?? ""), target: String(r.target ?? ""), requestId: String(r.requestId ?? ""), source: String(r.source ?? ""), prevHash: String(r.prevHash), hash: String(r.hash) });
 const anchorOf = (head: Row | null) => (head && Number(head.anchorSeq) > 0 ? { seq: Number(head.anchorSeq), hash: String(head.anchorHash ?? "") } : null);
 
@@ -58,7 +67,15 @@ const anchorOf = (head: Row | null) => (head && Number(head.anchorSeq) > 0 ? { s
 export async function readJournal(store: Store, tenantId: string) {
   const [{ rows, truncated }, head] = await Promise.all([store.scan("security_events", { tenantId }, { maxRows: 5000 }), store.get("security_heads", headId(tenantId))]);
   const mine = rows.filter((r) => r.tenantId === tenantId); // la lecture est déjà filtrée par commerce ; contrôle redondant volontaire
-  const chain = verifyChain(mine.map(toRow), head ? { seq: Number(head.seq), hash: String(head.hash) } : null, anchorOf(head), { partial: truncated });
+  const headRef = head ? { seq: Number(head.seq), hash: String(head.hash) } : null;
+  let chain = verifyChain(mine.map(toRow), headRef, anchorOf(head), { partial: truncated });
+  if (truncated && headRef) { // S8-d : au-delà de 5 000 événements, la lecture du début cacherait les événements RÉCENTS : on lit aussi la fin (identifiants déterministes) et on la compare au pointeur de chaîne
+    const have = new Set(mine.map((r) => Number(r.seq))); const tail: typeof mine = []; const wanted: number[] = [];
+    for (let n = headRef.seq; n > Math.max(0, headRef.seq - TAIL); n--) if (!have.has(n)) wanted.push(n);
+    for (let i = 0; i < wanted.length; i += 20) for (const r of await Promise.all(wanted.slice(i, i + 20).map((n) => store.get("security_events", eventId(tenantId, n))))) if (r && r.tenantId === tenantId) tail.push(r);
+    if (tail.length) { const tc = verifyChain(tail.map(toRow), headRef, null, { partial: true, tail: true }); chain = { ...chain, ok: chain.ok && tc.ok, checked: chain.checked + tc.checked, problems: [...chain.problems, ...tc.problems.map((x) => `fin du journal : ${x}`)] }; mine.push(...tail); }
+    else if (headRef.seq > 0) chain = { ...chain, ok: false, problems: [...chain.problems, "fin du journal : événements récents absents (supprimés ?)"] };
+  }
   return { rows: mine, head, chain, truncated, total: head ? Number(head.seq) : 0 };
 }
 

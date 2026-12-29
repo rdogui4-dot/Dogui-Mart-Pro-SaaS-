@@ -82,7 +82,7 @@ async function logDenied(e: HttpError, sec: { tenantId: string; member: boolean;
   if (e.status !== 403 && !(e.status === 404 && sec.member && e.message === "Boutique introuvable")) return;
   if (!userId) return;
   if (sec.action.startsWith("platform.")) return void await log({ tenantId: "", kind: "access.denied.platform", outcome: "denied", actorId: userId, target: act, throttleKey: userId });
-  if (!sec.member) return void await log({ tenantId: "", kind: "access.denied.not_member", outcome: "denied", actorId: userId, target: `${cleanTarget("tenant", sec.tenantId)} ${act}`.slice(0, 80), throttleKey: `${userId}|${sec.tenantId}` });
+  if (!sec.member) return void await log({ tenantId: "", kind: "access.denied.not_member", outcome: "denied", actorId: userId, target: `${cleanTarget("tenant", sec.tenantId)} ${act}`.slice(0, 80), throttleKey: userId }); // regroupé par utilisateur seul : un tenantId inventé ne multiplie plus les événements
   const kind: EventKind = e.status === 404 || /affecté à cette boutique/.test(e.message) ? "access.denied.shop" : e.message === READ_ONLY_MESSAGE ? "access.denied.readonly" : "access.denied.forbidden";
   await log({ tenantId: sec.tenantId, kind, outcome: "denied", actorId: userId, actorRole: sec.role, target: act, throttleKey: `${userId}|${sec.action}` });
 }
