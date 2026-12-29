@@ -18,7 +18,7 @@ on:
         type: boolean
         default: false
 permissions:
-  contents: write
+  contents: read # S10 : lecture seule par défaut ; l'écriture n'est accordée qu'au job « publier », qui n'installe aucune dépendance.
 concurrency:
   group: desktop-${{ github.ref }}
   cancel-in-progress: true
@@ -117,29 +117,40 @@ jobs:
             desktop/dist-installer/*.blockmap
             desktop/dist-installer/EMPREINTE.txt
           retention-days: 30
-      - name: Créer la version GitHub (étiquette sur ce commit ; refusée si elle existe déjà)
-        if: (github.event_name == 'workflow_dispatch' && inputs.publier)
-        shell: pwsh
+
+  publier:
+    # Seul job avec droit d'écriture : il ne compile rien et n'installe aucune dépendance ; il publie les fichiers produits et testés par le job « windows ».
+    needs: windows
+    if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publier) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Publier la version (installateur testé, latest.yml pour les mises à jour automatiques)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v$(node -p "require('./desktop/package.json').version")"
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) { throw "La version $tag existe déjà : augmentez la version dans desktop/package.json" }
-          gh release create $tag --target $env:GITHUB_SHA --title "Dogui Mart Pro pour Windows $tag" --notes "Version en cours de publication…"
-          $global:LASTEXITCODE = 0
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publier la version (GitHub Releases) pour les mises à jour automatiques
-        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publier))
-        working-directory: desktop
-        run: npx electron-builder --win --x64 --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          set -e
+          TAG="v$(node -p "require('./desktop/package.json').version")"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "$TAG" ]; then echo "L'étiquette ${GITHUB_REF_NAME} ne correspond pas à la version $TAG"; exit 1; fi
+          mkdir -p dl && gh run download "$GITHUB_RUN_ID" -n dogui-mart-pro-windows -D dl
+          ls -la dl
+          [ -f dl/latest.yml ] && ls dl/*Setup*.exe >/dev/null
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then echo "La version $TAG existe déjà : augmentez la version dans desktop/package.json"; exit 1; fi
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Dogui Mart Pro pour Windows $TAG" --notes "Version en cours de publication…"
+          fi
+          gh release upload "$TAG" dl/*Setup*.exe dl/latest.yml dl/*.blockmap --clobber
 
   finaliser:
     # Notes de version en français, empreinte SHA-256 et guide d'installation joints à la Release (ré-exécutable seul avec l'option « completer »).
-    needs: windows
-    if: ${{ always() && (needs.windows.result == 'success' || needs.windows.result == 'skipped') && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.publier || inputs.completer))) }}
+    needs: [windows, publier]
+    permissions:
+      contents: write
+    if: ${{ always() && (needs.windows.result == 'success' || needs.windows.result == 'skipped') && (needs.publier.result == 'success' || needs.publier.result == 'skipped') && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.publier || inputs.completer))) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

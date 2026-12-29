@@ -52,18 +52,36 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
 
-  deploy-function:
-    needs: build
+  controles:
+    # S10 : le serveur ne se déploie que si les contrôles de sécurité bloquants passent (sans clé, sans scripts d'installation).
+    name: Contrôles avant déploiement du serveur
     runs-on: ubuntu-latest
-    env:
-      APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 22, cache: npm }
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      - name: Vulnérabilités de production (échec dès « high »)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Empreintes des ressources IA approuvées
+        run: npm run ia:verifier
+
+  deploy-function:
+    # S10 : environnement « production » (approbation du propriétaire exigée dans les réglages du dépôt). La clé n'existe que dans l'étape de déploiement ;
+    # l'installation se fait sans scripts de dépendances et la construction se fait sans la clé.
+    needs: [build, controles]
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
       - run: npm run functions:build
       - name: Déployer la fonction sur Appwrite
+        env:
+          APPWRITE_API_KEY: ${{ secrets.APPWRITE_API_KEY }}
         run: |
           if [ -z "$APPWRITE_API_KEY" ]; then
             echo "::warning::Secret APPWRITE_API_KEY absent : la fonction serveur n'a PAS été déployée."
