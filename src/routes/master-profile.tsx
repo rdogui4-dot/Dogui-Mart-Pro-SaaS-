@@ -36,7 +36,7 @@ export function Profil() {
   if (q.error) return <p className="text-bad text-sm" role="alert">{(q.error as Error).message}</p>; if (!q.data) return <div className="card h-32 animate-pulse bg-subtle" aria-busy="true" />; const p = q.data;
   const missing = p.catalog.filter((d) => !p.facts.some((f) => f.key === d.key && !f.shopId));
   return (
-    <div className="flex flex-col gap-3"><div><h1 className="text-lg font-semibold">Profil de l'entreprise</h1><p className="text-xs text-muted">Ce que MASTER DOGUI retient de votre entreprise, qualifié et modifiable. Aucune information n'est partagée avec une autre entreprise.</p></div>
+    <div className="flex flex-col gap-3"><div><h2 className="text-lg font-semibold">Profil de l'entreprise</h2><p className="text-xs text-muted">Ce que MASTER DOGUI retient de votre entreprise, qualifié et modifiable. Aucune information n'est partagée avec une autre entreprise.</p></div>
       {p.readOnlyReason && <p className="card text-xs text-warn" role="status">{p.readOnlyReason}</p>}{err && <p className="text-bad text-sm" role="alert">{err}</p>}
       {edit && <Editor p={p} def={edit.def} fact={edit.fact} onDone={() => setEdit(null)} />}
       <div className="card text-sm flex flex-col gap-1"><b className={TONE.verified}>{KIND_LABEL.verified}</b><p className="text-xs text-muted">Lu dans vos modules à l'instant, jamais recopié ni modifiable ici.</p>{p.verified.map((v) => <p key={v.label} className="text-xs border-t border-line pt-1"><span className="text-muted">{v.label} : </span><b>{v.value}</b> <span className="text-muted">· {v.source}</span></p>)}</div>

@@ -88,3 +88,14 @@ export function activeModuleId(path: string, search: string): string | undefined
   if (path === "/reglages") return onglet === "equipe" ? "team" : onglet === "abonnement" ? "billing" : "settings";
   return KIT_MODULES.find((m) => !m.onglet && matchesItem(m, path))?.id;
 }
+
+/** Titre de l'onglet : un titre distinct par page (historique, onglets multiples, lecteurs d'écran). L'accueil garde le nom de l'application seul. */
+export const APP_NAME = "Dogui Mart Pro";
+const TITLE_OF: Record<string, string> = { "/plus": "Plus", "/merci": "Paiement MASTER DOGUI", "/ui-kit": "Kit d'interface", "/ventes": "Ventes", "/avoirs": "Avoirs", "/caisse": "Session de caisse", "/caisse-pro": "Caisse Pro", "/depenses-pro": "Dépenses Pro" };
+export function pageTitle(path: string): string {
+  const p = path.replace(/\/+$/, "") || "/";
+  if (p === "/" || p === "/accueil") return APP_NAME;
+  const space = SPACES.find((s) => p === `/espace/${s.id}`);
+  const label = space?.label ?? TITLE_OF[p] ?? SPACES.flatMap((s) => s.items).find((i) => matchesItem(i, p))?.label;
+  return label ? `${label} — ${APP_NAME}` : APP_NAME;
+}

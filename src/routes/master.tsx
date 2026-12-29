@@ -25,7 +25,7 @@ export function Licence() {
   if (q.error) return <p className="text-bad text-sm" role="alert">{(q.error as Error).message}</p>; if (!q.data) return <div className="card h-32 animate-pulse bg-subtle" aria-busy="true" />; const v = q.data; const [lab, tone] = LABEL[v.state];
   return (
     <div className="flex flex-col gap-4">
-      <div><h1 className="text-lg font-semibold">MASTER DOGUI</h1><p className="text-xs text-muted">Le directeur intelligent de votre boutique. Licence indépendante de votre formule, rattachée à l'entreprise.</p></div>
+      <div><h2 className="text-lg font-semibold">MASTER DOGUI</h2><p className="text-xs text-muted">Le directeur intelligent de votre boutique. Licence indépendante de votre formule, rattachée à l'entreprise.</p></div>
       {v.reminder && <p className={`card text-sm ${v.reminder.level === "soon" ? "text-warn" : "text-bad"}`} role="status">{v.reminder.text}</p>}
       <div className="card flex flex-col gap-2" aria-label="État de la licence"><div className="flex justify-between"><b>Licence</b><b className={tone}>{lab}</b></div>
         <div className="grid grid-cols-2 gap-2 text-sm"><div><span className="text-muted text-xs block">{v.state === "trial" ? "Fin de l'essai" : "Fin de la période"}</span>{fmt(v.endsAt)}{v.daysLeft !== null && v.canAnalyze ? <span className="text-muted text-xs block">{v.daysLeft} jour(s) restant(s)</span> : null}</div><div><span className="text-muted text-xs block">Début de la facturation</span>{v.billingStartsAt ? fmt(v.billingStartsAt) : "—"}</div>
@@ -129,7 +129,7 @@ export function MerciPage({ onOpenMaster }: { onOpenMaster: () => void }) {
   const lic = useQuery({ queryKey: ["md", "license", s.tenantId], retry: 1, refetchInterval: (qq) => (n < 18 && qq.state.data?.state !== "active" ? 10_000 : false), queryFn: () => api<V>(s, "md.license", {}) });
   const last = list.data?.requests[0]; const paid = last?.status === "paid";
   return (
-    <div className="flex flex-col gap-3"><div><h1 className="text-lg font-semibold">Merci pour votre paiement</h1><p className="text-xs text-muted">Cette page affiche l'état réel de votre paiement MASTER DOGUI ; elle ne l'active pas à elle seule.</p></div>
+    <div className="flex flex-col gap-3"><div><h2 className="text-lg font-semibold">Merci pour votre paiement</h2><p className="text-xs text-muted">Cette page affiche l'état réel de votre paiement MASTER DOGUI ; elle ne l'active pas à elle seule.</p></div>
       <div className="card text-sm flex flex-col gap-1" role="status" aria-live="polite">
         {!last && !list.isLoading && <p>Aucune demande de paiement trouvée. Ouvrez MASTER DOGUI › Licence et choisissez « Préparer mon paiement ».</p>}
         {last && paid && <p className="text-ok">Paiement {last.reference} confirmé : votre licence est active{lic.data?.endsAt ? ` jusqu'au ${fmt(lic.data.endsAt)}` : ""}.</p>}

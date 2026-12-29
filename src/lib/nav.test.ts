@@ -30,3 +30,15 @@ describe("navigation plate du kit (K1)", () => {
     expect(activeModuleId("/accueil", "")).toBe("dashboard"); expect(activeModuleId("/securite", "")).toBe("security");
   });
 });
+
+describe("titre de page (W-a)", () => {
+  it("un titre distinct par page ; l'accueil garde le nom de l'application", async () => {
+    const { pageTitle, APP_NAME } = await import("./nav");
+    expect(pageTitle("/accueil")).toBe(APP_NAME); expect(pageTitle("/")).toBe(APP_NAME);
+    expect(pageTitle("/pos")).toBe("Caisse — Dogui Mart Pro"); expect(pageTitle("/caisse-pro")).toBe("Caisse Pro — Dogui Mart Pro");
+    expect(pageTitle("/stock/")).toBe("Stock — Dogui Mart Pro"); expect(pageTitle("/espace/vendre")).toBe("Vendre — Dogui Mart Pro");
+    expect(pageTitle("/inconnue")).toBe(APP_NAME);
+    const paths = ["/pos", "/ventes", "/avoirs", "/caisse", "/stock", "/articles", "/bundles", "/inventaire", "/achats", "/depenses", "/activite", "/pilotage", "/master", "/finance", "/icompta", "/investissements", "/reglages", "/securite", "/clients", "/promotions", "/plus"];
+    expect(new Set(paths.map(pageTitle)).size).toBe(paths.length);
+  });
+});

@@ -14,7 +14,7 @@ const csp = () => ({
     const policy = [
       "default-src 'self'", `script-src 'self' ${hashes.join(" ")}`.trim(), "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:", "font-src 'self' data:", "media-src 'self' blob: data:",
-      "connect-src 'self' https://*.appwrite.io https://cloud.appwrite.io http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*",
+      "connect-src 'self' https://*.appwrite.io https://cloud.appwrite.io http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:* wss://*.appwrite.io wss://cloud.appwrite.io",
       "worker-src 'self' blob:", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
     ].join("; ");
     return html.replace("<head>", `<head>\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`);

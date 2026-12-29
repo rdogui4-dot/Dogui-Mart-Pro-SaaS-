@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { planAllows } from "@/domain/features";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useSession } from "@/lib/session";
-import { SPACES, activeModuleId, itemsOf, kitModulesFor, spaceOfPath, type KitModule } from "@/lib/nav";
+import { SPACES, activeModuleId, itemsOf, kitModulesFor, pageTitle, spaceOfPath, type KitModule } from "@/lib/nav";
 import { pendingCount, rejectedSales, syncPending } from "@/lib/offline";
 import { SubscriptionBanner, useSubscription } from "@/routes/subscription";
 import { SyncBanner } from "@/routes/sync-local";
@@ -40,6 +40,7 @@ function LayoutInner() {
   const { session, switchShop, logout, refresh } = useSession();
   const sub = useSubscription();
   const path = useRouterState({ select: (s) => s.location.pathname }); const search = useRouterState({ select: (s) => s.location.searchStr ?? "" });
+  useEffect(() => { document.title = pageTitle(path); }, [path]);
   const [pending, setPending] = useState(0); const [rejected, setRejected] = useState(0);
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {

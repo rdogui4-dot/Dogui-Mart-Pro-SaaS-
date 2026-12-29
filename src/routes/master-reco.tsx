@@ -24,7 +24,7 @@ export function Recos() {
   if (q.error) return <p className="text-bad text-sm" role="alert">{(q.error as Error).message}</p>; if (!q.data) return <div className="card h-32 animate-pulse bg-subtle" aria-busy="true" />; const l = q.data;
   const ask = (r: Reco, to: RStatus) => { let note: string | undefined; if (to === "refused") note = prompt("Motif du refus (facultatif)") ?? undefined; if (to === "snoozed" && !confirm(`Reporter de ${l.cfg.snoozeDays} jours ?`)) return; decide.mutate({ id: r.id, to, note }); };
   return (
-    <div className="flex flex-col gap-3"><div><h1 className="text-lg font-semibold">Recommandations</h1><p className="text-xs text-muted">Constats tirés de vos données réelles, sources citées. Rien n'est exécuté automatiquement ; aucune promesse de résultat.</p></div>
+    <div className="flex flex-col gap-3"><div><h2 className="text-lg font-semibold">Recommandations</h2><p className="text-xs text-muted">Constats tirés de vos données réelles, sources citées. Rien n'est exécuté automatiquement ; aucune promesse de résultat.</p></div>
       {!l.canGenerate && <p className="card text-xs text-warn" role="status">Licence MASTER DOGUI inactive : l'historique reste consultable, les nouvelles recommandations et décisions sont suspendues.</p>}
       <div className="flex gap-2 flex-wrap items-center"><button className="btn" disabled={!l.canGenerate || run.isPending} onClick={() => run.mutate()}>{run.isPending ? "Analyse…" : "Actualiser les recommandations"}</button>{s.role === "owner" && <button className="btn-ghost" onClick={() => setCfgOpen((v) => !v)}>Seuils</button>}</div>
       {err && <p className="text-bad text-sm" role="alert">{err}</p>}
