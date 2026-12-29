@@ -19,3 +19,6 @@ Création automatique = conséquence directe de la validation manuelle de la ré
 - Mutation : sans le correctif, 9 tests du lot échouent.
 - e2e navigateur relancés (achats, fournisseurs, compta-finance, kit…) : OK ; `avoirs-precommande` : 2 échecs identiques AVANT mes changements (non liés).
 - Limites : MemoryStore / Appwrite simulé ; interface (badge, lien, bouton) = lot X-b.
+
+## Décision du propriétaire (règle 5)
+Le propriétaire a tranché : la création automatique de la facture à la validation de la réception est **conservée** (pas de simple proposition). Elle reste encadrée : déclenchée par la validation manuelle de la réception, sans effet financier avant confirmation manuelle, tracée (historique + journal d'audit), idempotente.
