@@ -534,9 +534,9 @@ describe("numéro de facture automatique (option du propriétaire)", () => {
   });
   it("référence saisie ET « sans numéro » : refusé ; une vraie référence n'est jamais remplacée ; deux confirmations simultanées : numéros distincts, sans trou", async () => {
     await enable(); const a = await toConfirm(); await err(call("ger", "purch.invoice.confirm", { id: a, ref: "FA-1", noNumber: true, total: 3_300 }), 400, "sans numéro");
-    const ok1 = await ok(call("ger", "purch.invoice.confirm", { id: a, ref: "FA-1", total: 3_300 })); expect(ok1.refAuto).toBeUndefined(); expect(st.rows("invoices").find((i) => i.$id === a)!.refAuto).toBeUndefined();
+    const ok1 = await ok(call("ger", "purch.invoice.confirm", { id: a, ref: "FA-1", total: 3_300 })); expect(ok1.refAuto).toBeUndefined(); expect(st.rows("invoices").find((i) => i.$id === a)).toMatchObject({ ref: "FA-1", refAuto: false });
     const x = await toConfirm(), y = await toConfirm(); const rs = await Promise.all([call("ger", "purch.invoice.confirm", { id: x, noNumber: true, total: 3_000 }), call("ger2", "purch.invoice.confirm", { id: y, noNumber: true, total: 3_100 })]);
-    expect(rs.every((r: any) => r.status === 200), JSON.stringify(rs.map((r: any) => r.body))).toBe(true); expect(rs.map((r: any) => r.body.data.ref).sort()).toEqual(["DMP-000001", "DMP-000002"]);
+    expect(rs.every((r: any) => r.status === 200), JSON.stringify(rs.map((r: any) => r.body))).toBe(true); expect(rs.map((r: any) => r.body.data.ref).sort()).toEqual(["DMP-000002", "DMP-000003"]); /* DMP-000001 attribué à la facture « a », remplacé par son vrai numéro FA-1 : trou assumé */
   });
   it("saisie directe d'une facture reçue (purch.invoice.save) : même règle ; un numéro généré ne déclenche jamais « même référence » ; le même montant le même jour reste signalé", async () => {
     await enable(); const r1 = await ok(inv({ ref: "", noNumber: true, total: 7_777 })); expect(st.rows("invoices").find((i) => i.$id === r1.id)).toMatchObject({ ref: "DMP-000001", refAuto: true });
@@ -544,5 +544,33 @@ describe("numéro de facture automatique (option du propriétaire)", () => {
   });
   it("un refus après la réservation (doublon non confirmé) ne consomme aucun numéro", async () => {
     await enable(); await ok(inv({ ref: "", noNumber: true, total: 5_000 })); await err(inv({ ref: "", noNumber: true, total: 5_000 }), 409, "DOUBLON"); const n = await ok(inv({ ref: "", noNumber: true, total: 6_000 })); expect(st.rows("invoices").find((i) => i.$id === n.id)!.ref).toBe("DMP-000002");
+  });
+});
+
+describe("numéro automatique dès la facture de réception (lot Z)", () => {
+  const live = (poId: string) => st.rows("invoices").filter((i) => i.poId === poId && i.status !== "void");
+  const enable = () => ok(call("own", "shop.save", { autoInvoiceNo: true }));
+  it("option désactivée : la facture de réception garde le bon de livraison comme référence, sans numéro DMP", async () => {
+    const po = await validatedPo(); await ok(call("ger", "purch.receipt.validate", { id: (await ok(rec(po, [{ productId: P1, accepted: 4 }], { deliveryNote: "BL-77" }))).id })); expect(live(po)[0]).toMatchObject({ ref: "BL-77" }); expect(live(po)[0]!.refAuto).toBeUndefined();
+  });
+  it("option activée : la facture créée à la réception reçoit DMP-000001, la suivante DMP-000002 ; rejouer ne consomme aucun numéro", async () => {
+    await enable(); const po = await validatedPo(); const r1 = await ok(rec(po, [{ productId: P1, accepted: 4 }])); await ok(call("ger", "purch.receipt.validate", { id: r1.id })); await ok(call("ger", "purch.receipt.validate", { id: r1.id })); await ok(call("ger", "purch.receipt.invoice", { id: r1.id }));
+    expect(live(po)).toHaveLength(1); expect(live(po)[0]).toMatchObject({ ref: "DMP-000001", refAuto: true, provisional: true });
+    await recOk(po, [{ productId: P1, accepted: 2 }]); expect(live(po).map((i) => i.ref).sort()).toEqual(["DMP-000001", "DMP-000002"]);
+    expect(st.rows("payment_refs").filter((x) => x.method === "inv-no")).toHaveLength(2);
+  });
+  it("réception directe (po.receive) : même numéro automatique", async () => {
+    await enable(); const po = await validatedPo(); await ok(call("own", "po.receive", { poId: po, receiptId: rid(), lines: [{ productId: P1, qty: 3 }] })); expect(live(po)[0]).toMatchObject({ ref: "DMP-000001", refAuto: true });
+  });
+  it("confirmation sans saisir de numéro : le numéro DMP est conservé ; avec le vrai numéro du fournisseur : il le remplace (ancien numéro gardé dans l'historique, « généré » retiré)", async () => {
+    await enable(); const po = await validatedPo(); await recOk(po, [{ productId: P1, accepted: 4 }]); await recOk(po, [{ productId: P1, accepted: 2 }]); const [x, y] = live(po);
+    const c1 = await ok(call("ger", "purch.invoice.confirm", { id: x!.$id, total: 3_300 })); expect(c1).toMatchObject({ refAuto: true, ref: "DMP-000001" }); expect(st.rows("payment_refs").filter((z) => z.method === "inv-no")).toHaveLength(2);
+    const c2 = await ok(call("ger", "purch.invoice.confirm", { id: y!.$id, ref: "FA-F-88", total: 1_700 })); expect(c2.refAuto).toBeUndefined(); expect(st.rows("invoices").find((i) => i.$id === y!.$id)).toMatchObject({ ref: "FA-F-88", refAuto: false });
+    const ev = st.rows("purchase_events").find((e) => e.entityId === y!.$id && e.kind === "confirm"); expect(String(ev?.detail)).toContain("DMP-000002");
+    expect((await ok(call("ger", "purch.invoice.get", { id: y!.$id }))).refAuto).toBe(false);
+  });
+  it("saisie d'un vrai numéro identique à celui d'une autre facture du fournisseur : doublon détecté ; un numéro DMP n'est jamais un doublon", async () => {
+    await enable(); const po = await validatedPo(); await recOk(po, [{ productId: P1, accepted: 4 }]); await recOk(po, [{ productId: P1, accepted: 2 }]); const [x, y] = live(po);
+    await ok(call("ger", "purch.invoice.confirm", { id: x!.$id, ref: "FA-9", total: 3_300 })); await err(call("ger", "purch.invoice.confirm", { id: y!.$id, ref: "fa-9", total: 1_700 }), 409, "DOUBLON_FACTURE");
   });
 });
