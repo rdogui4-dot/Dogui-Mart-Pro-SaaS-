@@ -16,7 +16,7 @@ const SECRET_PATTERNS: [string, RegExp][] = [
 ];
 /** Types de secrets présents dans le texte (liste vide = aucun). */
 export function detectSecrets(text: unknown): string[] {
-  const t = String(text ?? ""); const out: string[] = []; for (const [name, re] of SECRET_PATTERNS) if (re.test(t)) out.push(name); return out;
+  const t = String(text ?? "").replace(new RegExp(INVISIBLE.source, "gu"), ""); const out: string[] = []; for (const [name, re] of SECRET_PATTERNS) if (re.test(t)) out.push(name); return out;
 }
 
 /** Caractères invisibles ou de contrôle du sens de lecture (texte caché, inversion d'affichage). */

@@ -57,7 +57,7 @@ export async function syncPush(store: Store, ctx: Ctx, b: { rows?: PushRow[] }):
 }
 
 export async function syncPull(store: Store, ctx: Ctx, b: { table?: string; since?: string; limit?: number }): Promise<{ rows: { id: string; createdAt: string; updatedAt: string; data: Record<string, unknown> }[]; next: string; more: boolean }> {
-  need(ctx, "owner"); const table = String(b.table ?? ""); if (!(table in SYNC_CLASS_OF)) throw new HttpError(400, "Table inconnue");
+  need(ctx, "owner"); const table = String(b.table ?? ""); if (!Object.hasOwn(SYNC_CLASS_OF, table)) throw new HttpError(400, "Table inconnue");
   const limit = Math.min(MAX_PULL_ROWS, Math.max(1, Math.floor(Number(b.limit) || MAX_PULL_ROWS))); const since = typeof b.since === "string" && b.since ? b.since : "";
   const scan = await store.scan(table, { tenantId: ctx.tenantId }, { range: { field: "$updatedAt", ...(since ? { from: since } : {}) }, orderBy: "$updatedAt", maxRows: 20_000 }); // trié par date de modification : une lecture tronquée est un début de liste sûr
   const sorted = scan.rows.sort((a, c) => String(a.$updatedAt ?? "").localeCompare(String(c.$updatedAt ?? "")) || a.$id.localeCompare(c.$id)); let end = Math.min(limit, sorted.length); while (end < sorted.length && end < 5_000 && String(sorted[end]!.$updatedAt ?? "") === String(sorted[end - 1]!.$updatedAt ?? "")) end++; // un même instant n'est jamais coupé en deux (le curseur serait bloqué)

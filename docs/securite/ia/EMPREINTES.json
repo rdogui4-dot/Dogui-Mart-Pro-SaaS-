@@ -6,7 +6,7 @@
     ".github/CODEOWNERS": "545ebd25d1974ae72826ba1116df2fe0729fe4906b2c4e9baa8d7a2ea85517cd",
     ".github/dependabot.yml": "a94edd132e8087c0e006a8e31908378563ff4772b4b9363ac6786846a7573fd1",
     ".github/workflows/bilan-securite.yml": "051b46c8912045ff0ac978571840042ed6aa0942d2e2910f69e077c41ca0cab5",
-    ".github/workflows/ci.yml": "69fa2794df3d19e0c628fb61bfadce34646a55342342bd268280e172d2c4202a",
+    ".github/workflows/ci.yml": "6bf74588d34a4475c2acfe907beadf1962c57ecdb1d35a60e35f5692e5a296ff",
     ".github/workflows/desktop.yml": "f275576962ec6b1377741318fa3318ec32b3db51f15acf6a27d4a63850fa1046",
     ".github/workflows/publish.yml": "362f230ef6a301a7333d1a621c8761612704d14299d85dca225b36617b3f5f8e",
     ".github/workflows/securite.yml": "38ae0ad155af275a37fe7b17d00239f52d378856e0dfcf87c9d257be828af640",
