@@ -188,3 +188,19 @@ describe("session de caisse obligatoire PAR DÉFAUT (Business et Pro)", () => {
     await err(call(U.ger!, "sale.refund", { returnId: "rt-0000009", saleId: sale.id, kind: "refund", lines: [{ index: 0, qty: 1 }], reason: "Article abîmé", refunds: [{ method: "cash", amount: 500 }] }), 409, "Ouvrez la caisse");
   });
 });
+
+describe("S8-e — remboursements parallèles de la même ligne", () => {
+  it("deux remboursements simultanés de la même ligne (returnId différents) : un seul passe ; stock et montant remboursés une seule fois", async () => {
+    const r = await ok(sell("own", [{ productId: eau, qty: 2 }], cash(1000))); const after = stockOfProduct(eau); expect(after).toBe(98);
+    const mkBody = (rid: string) => ({ returnId: rid, saleId: r.saleId, kind: "refund", lines: [{ index: 0, qty: 2 }], reason: "Double demande", refunds: [{ method: "cash", amount: 1000 }] });
+    const [a, b] = await Promise.all([call("own", "sale.refund", mkBody("rt-par-0000001")), call("own", "sale.refund", mkBody("rt-par-0000002"))]);
+    expect([a.status, b.status].filter((s) => s === 200)).toHaveLength(1); expect([a.status, b.status].some((s) => s >= 400 && s < 500)).toBe(true);
+    expect(st.rows("sale_returns").filter((x) => x.status !== "failed")).toHaveLength(1); expect(stockOfProduct(eau)).toBe(100); // remis UNE seule fois (98 + 2)
+  });
+  it("remboursements successifs légitimes (une ligne en deux fois) : toujours possibles", async () => {
+    const r = await ok(sell("own", [{ productId: eau, qty: 4 }], cash(2000)));
+    await ok(call("own", "sale.refund", { returnId: "rt-seq-0000001", saleId: r.saleId, kind: "refund", lines: [{ index: 0, qty: 1 }], reason: "Premier retour", refunds: [{ method: "cash", amount: 500 }] }));
+    await ok(call("own", "sale.refund", { returnId: "rt-seq-0000002", saleId: r.saleId, kind: "refund", lines: [{ index: 0, qty: 3 }], reason: "Second retour", refunds: [{ method: "cash", amount: 1500 }] }));
+    expect(stockOfProduct(eau)).toBe(100);
+  });
+});

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 /** Invitations d'équipe (décision K18 2a) : lien à usage unique, valable 7 jours, que le propriétaire partage lui-même (copie, QR).
  *  Aucun e-mail n'est envoyé (prestataires externes suspendus). Seule l'empreinte SHA-256 du jeton est enregistrée : le lien n'est montré qu'à la création ou au renvoi.
  *  L'invité choisit son identifiant et son mot de passe ; le compte reçoit le rôle, les accès et les boutiques fixés par le propriétaire. */
@@ -95,10 +96,13 @@ export async function inviteAccept(store: Store, _ctx: Ctx, b: { token: string; 
   const shopIds = await ownShops(store, { tenantId } as Ctx, parse<string[]>(r.shopIds, [])); // une boutique supprimée depuis : refus explicite
   const role = validRole(r.role); const modules = accessOf(role, parse<unknown>(r.access, undefined));
   // L'invitation est marquée AVANT la création : un double clic ne crée jamais deux comptes ; échec de création → elle redevient utilisable.
+  // S8-e : réservation à identifiant fixe, créée avant tout : deux acceptations simultanées du même lien ne peuvent pas toutes deux réussir (une seule crée la réservation)
+  const claim = `iv${createHash("sha256").update(String(r.$id)).digest("hex").slice(0, 30)}`;
+  if (!(await store.create("payment_refs", claim, tenantId, { tenantId, shopId: "invite", saleId: String(r.$id).slice(0, 64), method: "invite", reference: "", amount: 0 }))) throw new HttpError(409, "Cette invitation est en cours d'utilisation : réessayez dans un instant");
   await store.update("staff_invites", r.$id, { status: "accepted", acceptedAt: new Date().toISOString() });
   try {
     const acc = await createStaffAccount(store, tenantId, String(r.createdBy), { name: String(r.name), username: b.username, email: b.email, password: b.password, role, modules, shopIds }, "invite.accept");
     await store.update("staff_invites", r.$id, { acceptedUserId: acc.userId });
     return { login: acc.login };
-  } catch (e) { await store.update("staff_invites", r.$id, { status: "pending", acceptedAt: "" }); throw e; }
+  } catch (e) { await store.update("staff_invites", r.$id, { status: "pending", acceptedAt: "" }); await store.remove("payment_refs", claim); throw e; } // échec de création : l'invitation redevient utilisable ET la réservation est libérée
 }

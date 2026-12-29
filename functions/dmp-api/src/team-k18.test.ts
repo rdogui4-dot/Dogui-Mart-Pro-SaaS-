@@ -103,3 +103,21 @@ describe("vue Équipe", () => {
   });
 });
 const create2 = () => ok(call("own", "staff.invite.create", { inviteId: "invite-000009", name: "Konan", role: "cashier", shopIds: [S] }, T, ""));
+
+describe("S8-e — acceptation d'invitation simultanée", () => {
+  it("deux acceptations simultanées du même lien : un seul compte créé, l'autre refusée", async () => {
+    const inv = await ok(call("own", "staff.invite.create", { inviteId: "invite-par-001", name: "Aka Blandine", role: "cashier", shopIds: [S] }, T, ""));
+    const accept = (username: string) => call(undefined, "invite.accept", { token: inv.token, username, password: "motdepasse1" }, T, "");
+    const realUpdate = st.update.bind(st); st.update = (async (t: string, id: string, d: Record<string, unknown>) => { if (t === "staff_invites") await new Promise((r) => setTimeout(r, 15)); return realUpdate(t, id, d); }) as typeof st.update; // ouvre la fenêtre de course : les deux acceptations lisent « en attente » avant que l'une ne la marque
+    const before = st.rows("staff").length;
+    const [a, b] = await Promise.all([accept("aka.un"), accept("aka.deux")]);
+    expect([a.status, b.status].filter((s) => s === 200)).toHaveLength(1); expect([a.status, b.status].some((s) => s >= 400 && s < 500)).toBe(true);
+    expect(st.rows("staff").length).toBe(before + 1); expect(st.rows("staff_invites")[0]!.status).toBe("accepted");
+  });
+  it("échec de création du compte : l'invitation redevient utilisable (la réservation est libérée)", async () => {
+    const inv = await ok(call("own", "staff.invite.create", { inviteId: "invite-par-002", name: "Koné", role: "cashier", shopIds: [S] }, T, ""));
+    const bad = await call(undefined, "invite.accept", { token: inv.token, username: "k", password: "x" }, T, ""); expect(bad.status).toBeGreaterThanOrEqual(400);
+    expect(st.rows("staff_invites").find((r) => r.name === "Koné")!.status).toBe("pending");
+    expect((await call(undefined, "invite.accept", { token: inv.token, username: "kone.ok", password: "motdepasse1" }, T, "")).status).toBe(200);
+  });
+});
