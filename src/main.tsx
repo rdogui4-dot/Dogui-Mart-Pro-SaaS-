@@ -1,4 +1,3 @@
-import "@fontsource-variable/inter";
 import "./index.css";
 import { apply as applyFx3d } from "@/lib/fx3d";
 applyFx3d();

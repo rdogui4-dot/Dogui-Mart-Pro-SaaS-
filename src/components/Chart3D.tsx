@@ -20,7 +20,7 @@ export default function Chart3D({ data, label, format }: { data: Bar[]; label: s
     const group = new Group(); scene.add(group);
     const ground = new Mesh(new PlaneGeometry(span + 1, 1.6), new MeshStandardMaterial({ color: new Color(cv("--subtle", "#eef2f7")), roughness: 1 }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.001; group.add(ground);
-    const accent = new Color(cv("--chart-1", "#2563eb")), soft = new Color(cv("--line", "#d3dae4"));
+    const accent = new Color(cv("--chart-1", "#0E5B43")), soft = new Color(cv("--line", "#E3DACB"));
     const bars = data.map((d, i) => {
       const h = Math.max(0.04, (d.value / max) * 3.4);
       const m = new Mesh(new BoxGeometry(w, 1, w * 0.7), new MeshStandardMaterial({ color: d.value > 0 ? accent : soft, roughness: 0.45, metalness: 0.08 }));

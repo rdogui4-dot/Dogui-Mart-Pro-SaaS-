@@ -7,5 +7,5 @@ export function getTheme(): Theme {
 export function setTheme(t: Theme) {
   try { localStorage.setItem(KEY, t); } catch { /* préférence non mémorisée */ }
   document.documentElement.setAttribute("data-theme", t);
-  document.querySelector("meta[name=theme-color]")?.setAttribute("content", t === "dark" ? "#0e1621" : "#f4f6f9");
+  document.querySelector("meta[name=theme-color]")?.setAttribute("content", t === "dark" ? "#0F1714" : "#FBF6EE");
 }
