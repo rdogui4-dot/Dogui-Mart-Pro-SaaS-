@@ -8,7 +8,7 @@ const cashier = { role: "cashier" as const, modules: modulesFor("cashier") };
 
 describe("navigation plate du kit (K1)", () => {
   it("21 modules, noms et ordre des maquettes", () => {
-    expect(KIT_MODULES.map((m) => m.label)).toEqual(["Tableau de bord", "Caisse (Ventes)", "Articles & Catalogue", "Stocks & Inventaires", "Inventaires (Silent Count)", "Pertes", "Étiquettes", "Gestion Tarifaire", "Achats & Fournisseurs", "Dépenses", "Clients (CRM)", "Finance (FinI)", "ICompta", "IProj-Invest", "Rapports & Analyses", "MASTER DOGUI", "Promotions & Offres", "Équipe & Permissions", "Security Guardian", "Paramètres", "Abonnement & Facturation"]);
+    expect(KIT_MODULES.map((m) => m.label)).toEqual(["Tableau de bord", "Caisse (Ventes)", "Articles & Catalogue", "Stocks & Inventaires", "Inventaires (Silent Count)", "Démarque", "Étiquettes", "Gestion Tarifaire", "Achats & Fournisseurs", "Dépenses", "Clients (CRM)", "Finance (FinI)", "ICompta", "IProj-Invest", "Rapports & Analyses", "MASTER DOGUI", "Promotions & Offres", "Équipe & Permissions", "Security Guardian", "Paramètres", "Abonnement & Facturation"]);
   });
   it("propriétaire Pro : tous les modules", () => { expect(kitModulesFor(owner, "pro")).toHaveLength(21); });
   it("formule Starter : les modules hors formule ne sont pas proposés", () => {

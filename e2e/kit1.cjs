@@ -4,7 +4,7 @@ const { start } = require("./harness.cjs");
 const OUT = path.join(__dirname, "out"); fs.mkdirSync(OUT, { recursive: true });
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 3).join(" | ").slice(0, 400)); } };
 const GROUPS = ["Vendre", "Articles et stock", "Acheter et dépenser", "Piloter", "Comptabilité et finance", "Administration"];
-const LABELS = ["Tableau de bord", "MASTER DOGUI", "Caisse (Ventes)", "Clients (CRM)", "Promotions & Offres", "Articles & Catalogue", "Stocks & Inventaires", "Inventaires (Silent Count)", "Pertes", "Étiquettes", "Achats & Fournisseurs", "Dépenses", "Rapports & Analyses", "Finance (FinI)", "ICompta", "IProj-Invest", "Gestion Tarifaire", "Paramètres", "Équipe & Permissions", "Abonnement & Facturation", "Security Guardian"];
+const LABELS = ["Tableau de bord", "MASTER DOGUI", "Caisse (Ventes)", "Clients (CRM)", "Promotions & Offres", "Articles & Catalogue", "Stocks & Inventaires", "Inventaires (Silent Count)", "Démarque", "Étiquettes", "Achats & Fournisseurs", "Dépenses", "Rapports & Analyses", "Finance (FinI)", "ICompta", "IProj-Invest", "Gestion Tarifaire", "Paramètres", "Équipe & Permissions", "Abonnement & Facturation", "Security Guardian"];
 (async () => {
   const h = await start({ plan: "pro", expect: [] }); const { page } = h;
   const p1 = (await h.call("article.save", { data: { name: "Riz", price: 1000, cost: 600, minStock: 10 }, initialQty: 2 }, h.shop)).body.data.id;
