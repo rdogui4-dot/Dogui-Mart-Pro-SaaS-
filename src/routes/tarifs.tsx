@@ -1,38 +1,47 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Tag } from "lucide-react";
-import { ModuleHeader } from "@/components/kit";
+import { ModuleHeader, Segmented } from "@/components/kit";
+import { BulkTab } from "./tarifs-bulk";
+import { HistoryTab } from "./tarifs-history";
+import { RulesTab } from "./tarifs-rules";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { formatFcfa } from "@/domain/money";
-import { DELEGATE_MAX_PCT, marginPct, type ReviewReason } from "@/domain/tarifs";
+import { marginPct, type ReviewReason } from "@/domain/tarifs";
 
 type Item = { eventId: string; productId: string; variantId: string; name: string; ref: string; at: string; reason: ReviewReason; price: number; costBefore: number; costAfter: number; suggested: number; marginNow: number | null };
 type Delegate = { userId: string; name: string; role: string; delegate: boolean };
 const REASON: Record<ReviewReason, string> = { loss: "Vente à perte", margin: "Marge sous le minimum", cost_up: "Coût en hausse", cost_down: "Coût en baisse" };
+
+type Tab = "review" | "bulk" | "history" | "rules";
 
 export function TarifsPage() {
   const { session } = useSession(); const s = session!; const qc = useQueryClient(); const owner = s.role === "owner";
   const reviews = useQuery({ queryKey: ["price-reviews", s.shopId], queryFn: () => api<{ items: Item[] }>(s, "price.review.list"), retry: 0 });
   const delegates = useQuery({ queryKey: ["price-delegates", s.shopId], enabled: owner, queryFn: () => api<{ staff: Delegate[] }>(s, "price.delegate.list"), retry: 0 });
   const setDelegate = useMutation({ mutationFn: (d: { userId: string; on: boolean }) => api(s, "price.delegate.set", d), onSettled: async (_, __, d) => { await qc.invalidateQueries({ queryKey: ["price-delegates", s.shopId] }); setClicked(({ [d.userId]: _done, ...rest }) => rest); } });
-  const [msg, setMsg] = useState(""); const [clicked, setClicked] = useState<Record<string, boolean>>({}); // la case suit le clic tout de suite
+  const [tab, setTab] = useState<Tab>("review"); const [msg, setMsg] = useState(""); const [clicked, setClicked] = useState<Record<string, boolean>>({}); // la case suit le clic tout de suite
   const done = (text: string) => { setMsg(text); void qc.invalidateQueries({ queryKey: ["price-reviews", s.shopId] }); void qc.invalidateQueries({ queryKey: ["products"] }); void qc.invalidateQueries({ queryKey: ["products-all", s.shopId] }); };
   return (
     <div className="flex flex-col gap-4">
-      <ModuleHeader icon={Tag} title="Gestion Tarifaire" subtitle="Prix à revoir après les réceptions" />
+      <ModuleHeader icon={Tag} title="Gestion Tarifaire" subtitle="Prix à revoir, tarifs, historique et règles" />
+      <Segmented label="Rubrique" value={tab} onChange={(t) => { setMsg(""); setTab(t); }} options={[["review", "Alertes"], ["bulk", "Tarifs"], ["history", "Historique"], ["rules", "Règles"]]} />
       {msg && <p className="text-sm text-ok" role="status">{msg}</p>}
-      <section className="flex flex-col gap-3" aria-label="Prix à revoir">
+      {tab === "bulk" && <BulkTab onDone={done} />}
+      {tab === "history" && <HistoryTab onDone={done} />}
+      {tab === "rules" && <RulesTab onDone={done} />}
+      {tab === "review" && <section className="flex flex-col gap-3" aria-label="Prix à revoir">
         <h2 className="font-semibold">À revoir{reviews.data ? ` (${reviews.data.items.length})` : ""}</h2>
         {reviews.isLoading && <p className="text-sm text-muted">Chargement…</p>}
         {reviews.isError && <p className="text-sm text-bad" role="alert">{(reviews.error as Error).message}</p>}
         {reviews.data && !reviews.data.items.length && <p className="card text-sm text-muted">Aucun prix à revoir. Les alertes apparaissent après une réception qui change le coût d'un article.</p>}
         {reviews.data?.items.map((i) => <Review key={i.eventId} item={i} onDone={done} />)}
-      </section>
-      {owner && (
+      </section>}
+      {tab === "rules" && owner && (
         <section className="card flex flex-col gap-2" aria-label="Délégués aux prix">
           <h2 className="font-semibold">Délégués aux prix</h2>
-          <p className="text-xs text-muted">Le propriétaire et le gérant changent les prix sans limite. Un délégué change un prix de {DELEGATE_MAX_PCT} % au plus, jamais sous le coût, et doit avoir accès au Stock.</p>
+          <p className="text-xs text-muted">Le propriétaire et le gérant changent les prix sans limite. Un délégué change un prix dans la limite réglée ci-dessus, jamais sous le coût, et doit avoir accès au Stock.</p>
           {delegates.data && !delegates.data.staff.length && <p className="text-sm text-muted">Aucun employé à désigner.</p>}
           {delegates.data?.staff.map((d) => <label key={d.userId} className="flex items-center gap-3 min-h-11 text-sm"><input type="checkbox" className="size-5" checked={clicked[d.userId] ?? d.delegate} disabled={setDelegate.isPending} onChange={(e) => { setClicked((c) => ({ ...c, [d.userId]: e.target.checked })); setDelegate.mutate({ userId: d.userId, on: e.target.checked }); }} />{d.name}</label>)}
           {(delegates.isError || setDelegate.isError) && <p className="text-sm text-bad" role="alert">{((delegates.error ?? setDelegate.error) as Error).message}</p>}

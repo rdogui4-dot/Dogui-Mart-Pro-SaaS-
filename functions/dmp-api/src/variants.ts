@@ -1,5 +1,5 @@
 import { cleanText, parseAmount } from "../../../src/domain/articles";
-import { assertPriceChange, cleanReason } from "./price-rights";
+import { assertPriceChange, cleanReason, noteReason } from "./price-rights";
 import { fromScaled, qtyFor, scaleOf, scaledInt } from "../../../src/domain/quantity";
 import { MAX_VARIANTS, normalizeAttributes } from "../../../src/domain/variants";
 import { assertUnique, freeSku, needFeature } from "./articles";
@@ -55,7 +55,8 @@ export async function saveVariant(store: Store, ctx: Ctx, b: VariantInput) {
     await store.update("article_variants", v.$id, patch);
     const pc = patch.price !== undefined && patch.price !== Number(v.price), cc = patch.cost !== undefined && patch.cost !== Number(v.cost ?? 0);
     if (pc || cc) {
-      await store.create("price_history", newId(), ctx.tenantId, { tenantId: ctx.tenantId, shopId: ctx.shopId, productId: p.$id, variantId: v.$id, oldPrice: Number(v.price), newPrice: Number(patch.price ?? v.price), oldCost: Number(v.cost ?? 0), newCost: Number(patch.cost ?? v.cost ?? 0), userId: ctx.userId });
+      const hid = newId(); await noteReason(store, ctx, hid, cleanReason(b.reason));
+      await store.create("price_history", hid, ctx.tenantId, { tenantId: ctx.tenantId, shopId: ctx.shopId, productId: p.$id, variantId: v.$id, oldPrice: Number(v.price), newPrice: Number(patch.price ?? v.price), oldCost: Number(v.cost ?? 0), newCost: Number(patch.cost ?? v.cost ?? 0), userId: ctx.userId });
       await audit(store, ctx, newId(), "variant.price", `${p.name} — ${v.label} : vente ${v.price}→${patch.price ?? v.price}, achat ${v.cost ?? 0}→${patch.cost ?? v.cost ?? 0}${cleanReason(b.reason) ? ` — motif : ${cleanReason(b.reason)}` : ""}`);
     }
     return { id: v.$id };

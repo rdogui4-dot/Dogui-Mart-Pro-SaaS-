@@ -1,5 +1,5 @@
 import { BUSINESS_FIELDS, normalizeArticle, normalizePatch, type Article } from "../../../src/domain/articles";
-import { assertPriceChange, cleanReason } from "./price-rights";
+import { assertPriceChange, cleanReason, noteReason } from "./price-rights";
 import { FEATURES, planAllows, type FeatureKey } from "../../../src/domain/features";
 import { fromScaled, qtyFor, scaleOf, scaledInt } from "../../../src/domain/quantity";
 import { trackingOf } from "../../../src/domain/tracking";
@@ -110,7 +110,8 @@ export async function saveProduct(store: Store, ctx: Ctx, b: { id?: string; requ
     await store.update("products", row.$id, patch);
     const priceChanged = patch.price !== undefined && patch.price !== Number(row.price), costChanged = patch.cost !== undefined && patch.cost !== Number(row.cost ?? 0);
     if (priceChanged || costChanged) { // historique dans toutes les formules : une vente hors ligne en a besoin
-      await store.create("price_history", newId(), ctx.tenantId, { tenantId: ctx.tenantId, shopId: ctx.shopId, productId: row.$id, oldPrice: Number(row.price), newPrice: patch.price ?? Number(row.price), oldCost: Number(row.cost ?? 0), newCost: patch.cost ?? Number(row.cost ?? 0), userId: ctx.userId });
+      const hid = newId(); await noteReason(store, ctx, hid, cleanReason(b.reason));
+      await store.create("price_history", hid, ctx.tenantId, { tenantId: ctx.tenantId, shopId: ctx.shopId, productId: row.$id, oldPrice: Number(row.price), newPrice: patch.price ?? Number(row.price), oldCost: Number(row.cost ?? 0), newCost: patch.cost ?? Number(row.cost ?? 0), userId: ctx.userId });
       if (business) await audit(store, ctx, "article.price", `${row.name} : vente ${row.price}→${patch.price ?? row.price}, achat ${row.cost ?? 0}→${patch.cost ?? row.cost ?? 0}${cleanReason(b.reason) ? ` — motif : ${cleanReason(b.reason)}` : ""}`);
     }
     return { id: row.$id };

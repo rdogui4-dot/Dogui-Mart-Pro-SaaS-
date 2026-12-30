@@ -67,3 +67,37 @@ describe("prix à revoir", () => {
     expect((await call("own", "price.review.decide", { eventId: "ev2", decision: "ignore", reason: "x" })).status).toBe(404);
   });
 });
+
+describe("tarifs groupés, historique, règles", () => {
+  it("aperçu sans écriture ; application tout ou rien ; retour à l'ancien prix", async () => {
+    const other = (await ok(call("own", "article.save", { data: { name: "Huile", price: 2000, cost: 1500 } }))).id;
+    const pre = await ok(call("own", "price.bulk.preview", { mode: "percent", value: 10 }));
+    expect(pre.items.map((i: any) => [i.name, i.next])).toEqual([["Huile", 2200], ["Riz", 1100]]); expect(price(pid)).toBe(1000);
+    const items = pre.items.map((i: any) => ({ productId: i.productId, price: i.next, expected: i.price }));
+    expect((await call("own", "price.bulk.apply", { items, reason: "" })).status).toBe(400);
+    expect((await call("own", "price.bulk.apply", { items: [items[0], { ...items[1], expected: 1 }], reason: "x" })).status).toBe(409); expect(price(other)).toBe(2000);
+    await ok(call("own", "price.bulk.apply", { items, reason: "tarif 2027" })); expect([price(other), price(pid)]).toEqual([2200, 1100]);
+    const h = (await ok(call("own", "price.history"))).items; expect(h).toHaveLength(2); expect(h[0]).toMatchObject({ reason: "tarif 2027", revertible: true });
+    const riz = h.find((x: any) => x.name === "Riz");
+    await ok(call("own", "article.save", { id: pid, data: { price: 1200 } })); await ok(call("own", "article.save", { id: pid, data: { price: 1100 } }));
+    expect((await ok(call("own", "price.history"))).items.filter((x: any) => x.name === "Riz" && x.revertible)).toHaveLength(1);
+    await ok(call("own", "price.revert", { id: riz.id })); expect(price(pid)).toBe(1000);
+    expect((await call("own", "price.revert", { id: riz.id })).status).toBe(409);
+  });
+  it("délégué : la limite s'applique à tout le lot ; magasinier non désigné refusé", async () => {
+    expect((await call("mag", "price.bulk.preview", { mode: "percent", value: 5 })).status).toBe(403);
+    await ok(call("own", "price.delegate.set", { userId: "mag", on: true }));
+    expect((await call("mag", "price.bulk.apply", { items: [{ productId: pid, price: 1200, expected: 1000 }], reason: "x" })).status).toBe(403); expect(price(pid)).toBe(1000);
+  });
+  it("règles : seuil, arrondi et limite pris en compte ; la limite des délégués est au propriétaire", async () => {
+    await receipt(pid, 700, 750);
+    expect((await ok(call("own", "price.review.list"))).items).toHaveLength(1);
+    await ok(call("ger", "price.settings.save", { thresholdPct: 10, roundStep: 100 }));
+    expect((await ok(call("own", "price.review.list"))).items).toHaveLength(0);
+    expect((await call("ger", "price.settings.save", { delegateMaxPct: 20 })).status).toBe(403);
+    expect((await call("mag", "price.settings.save", { thresholdPct: 2 })).status).toBe(403);
+    expect((await call("own", "price.settings.save", { thresholdPct: 0 })).status).toBe(400);
+    await ok(call("own", "price.settings.save", { thresholdPct: 3, delegateMaxPct: 20 }));
+    expect((await ok(call("own", "price.review.list"))).items[0].suggested).toBe(1100);
+  });
+});
