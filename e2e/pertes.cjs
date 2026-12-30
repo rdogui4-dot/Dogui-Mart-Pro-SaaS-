@@ -13,7 +13,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     await page.goto(h.url("pertes")); const opt = page.locator("option", { hasText: "Jus de bissap" }); await opt.first().waitFor({ state: "attached" });
     await page.getByRole("combobox", { name: "Article perdu" }).selectOption(await opt.first().getAttribute("value"));
     await page.getByLabel("Quantité perdue").fill("3"); await page.getByRole("combobox", { name: "Motif" }).selectOption("casse"); await page.getByRole("button", { name: "Enregistrer la perte" }).click();
-    await page.getByText("Perte enregistrée", { exact: false }).waitFor(); await page.getByText("1 800 FCFA au coût", { exact: false }).waitFor(); need(stock() === 17, "stock " + stock()); await noOverflow();
+    await page.getByText("Perte enregistrée :", { exact: false }).waitFor(); await page.getByText("1 800 FCFA au coût", { exact: false }).waitFor(); need(stock() === 17, "stock " + stock()); await noOverflow();
     await page.screenshot({ path: path.join(OUT, "pertes.png"), fullPage: true });
   });
   await step("annuler : motif demandé, stock rétabli, ligne conservée", async () => {
