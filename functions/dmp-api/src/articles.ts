@@ -95,8 +95,10 @@ export async function saveProduct(store: Store, ctx: Ctx, b: { id?: string; requ
     if (kindOf(row) === "bundle" && ((patch.tracking ?? "") !== "" || (patch.qtyScale ?? 0) !== 0)) throw new HttpError(409, "Un bundle n'a pas de stock propre : ni suivi par lot/série, ni décimales.");
     if (patch.tracking !== undefined && patch.tracking !== trackingOf(row)) {
       if (patch.tracking) await needFeature(store, ctx, patch.tracking === "lot" ? "lots" : "serials");
-      // Le suivi change la nature du stock (lots / séries) : seulement sur un article sans aucun mouvement.
-      if ((await store.scan("stock_moves", { tenantId: ctx.tenantId, shopId: ctx.shopId, productId: row.$id }, { maxRows: 1 })).rows.length) throw new HttpError(409, "Le mode de suivi ne peut plus changer : cet article a déjà des mouvements de stock.");
+      // Retirer le suivi par série : permis au gérant ou au propriétaire, même avec des mouvements (le stock reste la somme des mouvements ; les numéros déjà enregistrés sont conservés).
+      const dropSerial = !patch.tracking && trackingOf(row) === "serial"; if (dropSerial) need(ctx, "manager");
+      // Sinon le suivi change la nature du stock (lots / séries) : seulement sur un article sans aucun mouvement.
+      if (!dropSerial && (await store.scan("stock_moves", { tenantId: ctx.tenantId, shopId: ctx.shopId, productId: row.$id }, { maxRows: 1 })).rows.length) throw new HttpError(409, "Le mode de suivi ne peut plus changer : cet article a déjà des mouvements de stock.");
     }
     if ((patch.tracking ?? trackingOf(row)) === "serial") {
       if ((patch.qtyScale ?? scaleOf(row)) !== 0) throw new HttpError(400, "Un article suivi par numéro de série se vend à l'unité entière");
@@ -107,7 +109,9 @@ export async function saveProduct(store: Store, ctx: Ctx, b: { id?: string; requ
     if (patch.barcode !== undefined) await assertUnique(store, ctx, "barcode", patch.barcode, { productId: row.$id });
     if (!Object.keys(patch).length) return { id: row.$id };
     if (patch.price !== undefined && patch.price !== Number(row.price)) await assertPriceChange(store, ctx, Number(row.price), patch.price, patch.cost ?? Number(row.cost ?? 0));
+    const droppedSerial = patch.tracking === "" && trackingOf(row) === "serial";
     await store.update("products", row.$id, patch);
+    if (droppedSerial) await store.create("audit_log", newId(), ctx.tenantId, { tenantId: ctx.tenantId, shopId: ctx.shopId, userId: ctx.userId, action: "article.serial.remove", detail: `${row.name} : suivi par numéro de série retiré (stock et historique conservés)` });
     const priceChanged = patch.price !== undefined && patch.price !== Number(row.price), costChanged = patch.cost !== undefined && patch.cost !== Number(row.cost ?? 0);
     if (priceChanged || costChanged) { // historique dans toutes les formules : une vente hors ligne en a besoin
       const hid = newId(); await noteReason(store, ctx, hid, cleanReason(b.reason));
