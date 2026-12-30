@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { almost, parseOrder, readSegment, segments, type Entry } from "./order-text";
+
+const e = (key: string, name: string, extra: Partial<Entry> = {}): Entry => ({ key, productId: key, name, units: [], ...extra });
+const catalog = [e("riz5", "Riz parfumé 5 kg"), e("riz25", "Riz brisé 25 kg"), e("huile", "Huile Dinor 1 L", { units: ["carton"], sku: "HD1" }), e("sucre", "Sucre en poudre", { unit: "kg" }),
+  e("oeuf", "Œuf"), e("savon", "Savon de Marseille"), e("allu", "Boîte d'allumettes"), e("coca", "Coca-Cola 33 cl"), e("tom", "Concentré de tomate")];
+const read = (t: string) => parseOrder(t, catalog);
+const one = (t: string) => read(t).lines[0]!;
+
+describe("import de commande par texte", () => {
+  it("quantités écrites de plusieurs façons ; la contenance reste dans le nom", () => {
+    for (const t of ["2 huile dinor", "huile dinor x2", "x2 huile dinor", "huile dinor : 2", "deux huiles Dinor", "2x Huile DINOR 1L", "2 huile dinor 1 litre"]) expect([t, one(t).key, one(t).qty]).toEqual([t, "huile", 2]);
+    expect(one("une douzaine d'œufs")).toMatchObject({ key: "oeuf", qty: 12 }); expect(one("demi douzaine d'oeufs").qty).toBe(6);
+    expect(one("riz parfumé 5kg")).toMatchObject({ key: "riz5", qty: 1 }); expect(one("3 riz 25 kg")).toMatchObject({ key: "riz25", qty: 3 });
+    expect(one("2 kg de sucre")).toMatchObject({ key: "sucre", qty: 2 }); expect(one("coca cola 33cl 6")).toMatchObject({ key: "coca", qty: 6 });
+  });
+  it("découpe un message ; salutations ignorées ; prix du client ignoré", () => {
+    const r = read("Bonjour patron\n- 2 savons à 500 F, 1,5 kg de sucre et 3 coca\nMerci beaucoup");
+    expect(r.lines.map((l) => [l.key, l.qty])).toEqual([["savon", 2], ["sucre", 1.5], ["coca", 3]]); expect(r.ignored).toHaveLength(2);
+    expect(segments("1) riz\n2) sel et poivre et 2 savons")).toEqual(["riz", "sel et poivre", "2 savons"]);
+    expect(readSegment("je veux 4 savons svp")).toMatchObject({ qty: 4, tokens: ["savon"] });
+  });
+  it("jamais de supposition : ambigu, faute, inconnu, carton non défini", () => {
+    expect(one("2 riz")).toMatchObject({ status: "choose", key: "", candidates: ["riz5", "riz25"] });
+    expect(one("2 savon marseile")).toMatchObject({ status: "choose", key: "", candidates: ["savon"] });
+    expect(one("2 bananes")).toMatchObject({ status: "missing", candidates: [] });
+    expect(one("3 riz basmati")).toMatchObject({ status: "choose", key: "" });
+    expect(one("2 cartons de savon")).toMatchObject({ status: "choose", unit: "" });
+    expect(one("2 cartons d'huile")).toMatchObject({ status: "sure", key: "huile", unit: "carton", qty: 2 });
+    expect(one("2 boites d'allumettes")).toMatchObject({ key: "allu", qty: 2 });
+    expect(one("HD1")).toMatchObject({ status: "sure", key: "huile" });
+    expect(almost("tomate", "tomtae")).toBe(true); expect(almost("riz", "ris")).toBe(false);
+  });
+});

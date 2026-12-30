@@ -1,0 +1,28 @@
+// « Coller une commande » : lire un message, vérifier ligne par ligne, ajouter au panier, hors ligne aussi.
+const path = require("path"), fs = require("fs");
+const { start } = require("./harness.cjs");
+const OUT = path.join(__dirname, "out"); fs.mkdirSync(OUT, { recursive: true });
+const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", e.message.split("\n")[0]); process.exitCode = 1; } };
+const need = (ok, what) => { if (!ok) throw new Error(what); };
+(async () => {
+  const h = await start({ plan: "business", expect: [] }); const { page, call, shop } = h;
+  for (const [name, price] of [["Riz parfumé 5 kg", 3000], ["Riz brisé 25 kg", 12000], ["Huile Dinor 1 L", 1500], ["Savon de Marseille", 300]]) await call("article.save", { data: { name, price, cost: 100 }, initialQty: 20 }, shop);
+  const noOverflow = async () => need(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "débordement");
+  const open = async () => { await page.getByRole("button", { name: "Coller une commande" }).click(); await page.getByLabel("Message du client").fill("Bonjour patron\n2 huile dinor\nsavon x3\n1 riz\n2 bananes\nMerci"); await page.getByRole("button", { name: "Lire le message" }).click(); };
+  await step("lecture : sûres cochées, ambiguë à choisir, introuvable signalée", async () => {
+    await page.goto(h.url("pos")); await page.getByText("Huile Dinor 1 L").first().waitFor(); await open();
+    await page.getByText("Article introuvable").waitFor(); await page.getByRole("button", { name: "Ajouter 2 ligne(s) au panier" }).waitFor(); await noOverflow();
+    await page.screenshot({ path: path.join(OUT, "commande-texte.png") });
+  });
+  await step("choisir le riz puis ajouter : panier au prix du catalogue", async () => {
+    const select = page.getByRole("combobox", { name: "Article de la ligne 3" }); await select.selectOption(await select.locator("option", { hasText: "parfumé" }).getAttribute("value"));
+    await page.getByRole("button", { name: "Ajouter 3 ligne(s) au panier" }).click(); await page.getByText("3 ligne(s) ajoutée(s) au panier", { exact: false }).waitFor();
+    await page.getByRole("button", { name: /Valider|Encaisser/ }).first().waitFor(); const body = (await page.locator("body").innerText()).replace(/\s/g, " ");
+    need(body.includes("À payer 6 900 FCFA"), "total attendu 6 900");
+  });
+  await step("hors ligne : la lecture marche toujours", async () => {
+    await page.context().setOffline(true); await open(); await page.getByRole("button", { name: "Ajouter 2 ligne(s) au panier" }).waitFor(); await page.context().setOffline(false);
+  });
+  await h.close();
+  console.log(process.exitCode ? "ÉCHEC" : "TOUT PASSE");
+})();

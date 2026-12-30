@@ -1,6 +1,6 @@
 # Import de commande par texte : audit et plan (à valider)
 
-Date : 2026-12-30. Demande : `import-commande-texte.md`. Aucun code écrit.
+Date : 2026-12-30. Demande : `import-commande-texte.md`. Plan validé ; avancement en bas.
 
 ## Ce qui existe déjà et servira
 - **Caisse** : panier, ajout d'article avec quantité, unité et variante ; prix, promotions, démarque et stock recalculés comme pour toute vente.
@@ -37,3 +37,7 @@ Reconnaissance par règles, sans IA : les fautes importantes, les messages vocau
 ## Décisions à prendre
 1. Destination : **panier de la Caisse** (conseillé) ; la commande client enregistrée viendrait plus tard, avec une nouvelle table.
 2. Formules : **Business et Pro** (conseillé), ou toutes les formules.
+
+## Avancement
+- Lot 1 (branche `claude/import-texte-lot1`) : bouton « Coller une commande » à la Caisse (Business et Pro), lecture par règles sur l'appareil (`src/domain/order-text.ts`), vérification ligne par ligne, ajout au panier. Le message n'est ni enregistré ni envoyé.
+- Limites : essayé sur des messages écrits pour les tests, pas sur de vrais messages clients ; français seulement ; articles à numéro de série à scanner.

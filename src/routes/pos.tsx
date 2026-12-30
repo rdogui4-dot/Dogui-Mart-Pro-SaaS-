@@ -2,7 +2,7 @@ import { CaisseTabs } from "@/components/CaisseTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ScanLine, Minus, Plus, Search, X, Trash2, UserRound, Percent, TicketPercent, Undo2, PauseCircle, PlayCircle, CalendarCheck, ShoppingBag } from "lucide-react";
+import { ScanLine, Minus, Plus, Search, X, Trash2, UserRound, Percent, TicketPercent, Undo2, PauseCircle, PlayCircle, CalendarCheck, ShoppingBag, ClipboardPaste } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { holdCart, loadHeld, removeHeld, MAX_HELD, type HeldCart } from "@/lib/held-carts";
 import { Sheet } from "@/components/ui";
@@ -29,6 +29,7 @@ import { QrPay } from "@/components/QrPay";
 import { receiptModel, type ReceiptSale } from "@/domain/documents";
 import { deliverPdf, pdfBlob } from "@/lib/pdf";
 import { isVirtualBundle } from "@/domain/bundles";
+import { OrderPaste, type OrderItem } from "./pos-order";
 
 
 /** Ligne du panier : quantité de base (pour le prix et le stock) + unité vendue si un conditionnement est choisi. */
@@ -110,6 +111,8 @@ export function PosPage() {
     setCart((c) => { const ex = c.find((l) => l.key === key); if (ex) return ex.qty + 1 > d.left ? c : c.map((l) => (l.key === key ? { ...l, qty: l.qty + 1 } : l));
       return [...c, { key, productId: p.$id, name: d.name, unitPrice: base, basePrice: base, qty: Math.min(1, d.left), scale: scaleOf(p as never), damaged: d.id, damagedPrice: d.price, ...(d.variantId ? { variantId: d.variantId } : {}) }]; });
   }
+  const [order, setOrder] = useState(false);
+  const addOrder = (items: OrderItem[]) => { const failed: string[] = []; for (const it of items) { try { addLine(it.p, it.qty, it.unit, it.v); } catch (e) { failed.push(`${it.p.name} : ${(e as Error).message}`); } } setOrder(false); setMsg(failed.length ? failed.join(" · ") : `${items.length} ligne(s) ajoutée(s) au panier : vérifiez avant d'encaisser.`); };
   const byCode = (code: string) => {
     const damagedHit = damagedQ.data?.items.find((x) => x.code === code); if (damagedHit) { addDamaged(damagedHit); setScan(false); return; }
     const v = variantsQ.data?.find((x) => x.barcode === code || x.sku === code); const vp = v && products.data?.find((x) => x.$id === v.productId && !x.archived);
@@ -208,6 +211,8 @@ export function PosPage() {
         <div className="relative flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" /><input ref={searchRef} className="input !pl-9" aria-label="Rechercher" placeholder="Nom, référence, code-barres" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && q.trim()) { const hit = (products.data ?? []).find((p) => !p.archived && (p.barcode === q.trim() || p.sku === q.trim())); if (hit) { add(hit as Product & { $id: string }); setQ(""); } else if (shown.length === 1) { add(shown[0] as Product & { $id: string }); setQ(""); } } }} />{q && <button className="absolute right-2 top-1/2 -translate-y-1/2 text-muted" aria-label="Effacer la recherche" onClick={() => setQ("")}><X size={16} /></button>}</div>
         <button className="btn" aria-label="Scanner" onClick={() => setScan(true)}><ScanLine /></button>
       </div>
+      {smart && <button type="button" className="btn-ghost flex items-center justify-center gap-2" onClick={() => setOrder(true)}><ClipboardPaste size={18} aria-hidden="true" />Coller une commande</button>}
+      {order && <OrderPaste products={(products.data ?? []) as (Product & { $id: string })[]} variants={variantsQ.data ?? []} units={unitsQ.data ?? []} levels={stock.data} onClose={() => setOrder(false)} onAdd={addOrder} />}
       {!!damagedQ.data?.items.length && <details className="card !py-2"><summary className="text-sm font-semibold min-h-10 flex items-center cursor-pointer">Articles abîmés à prix réduit ({damagedQ.data.items.length})</summary>
         <div className="flex flex-wrap gap-2 pt-2">{damagedQ.data.items.map((d) => <button key={d.id} type="button" className="btn-ghost text-sm" onClick={() => addDamaged(d)}>{d.name} · {formatFcfa(d.price)} ({d.left})</button>)}</div></details>}
       {pro && <div className="flex items-center gap-2 text-xs text-muted"><button className="chip max-sm:!min-h-9 max-sm:!py-1 max-sm:!px-3 max-sm:text-xs" aria-pressed={favOnly} onClick={() => setFavOnly(!favOnly)}>★ Favoris ({favs.ids.length})</button><button className="chip hidden sm:inline-flex" onClick={dens.toggle}>{dens.density === "compact" ? "Cartes larges" : "Cartes compactes"}</button><span className="hidden sm:inline">F2 recherche · F4 encaisser · F8 vider</span></div>}
