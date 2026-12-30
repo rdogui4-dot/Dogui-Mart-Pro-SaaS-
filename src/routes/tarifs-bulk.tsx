@@ -6,7 +6,7 @@ import { useSession } from "@/lib/session";
 import { useQuery } from "@tanstack/react-query";
 import { formatFcfa } from "@/domain/money";
 
-type Item = { productId: string; variantId: string; name: string; price: number; next: number; margin: number | null; belowCost: boolean; promo: boolean; special: boolean };
+type Item = { productId: string; variantId: string; name: string; price: number; next: number; margin: number | null; promoBefore?: number; promoAfter?: number; belowCost: boolean; promo: boolean; special: boolean };
 type Preview = { items: Item[]; total: number; skipped: number };
 const keyOf = (i: Item) => `${i.productId}|${i.variantId}`;
 
@@ -49,6 +49,7 @@ export function BulkTab({ onDone }: { onDone: (text: string) => void }) {
               <li key={keyOf(i)}><label className="flex items-center gap-3 py-2">
                 <input type="checkbox" className="size-5 shrink-0" checked={!off.has(keyOf(i))} onChange={() => setOff((o) => { const n = new Set(o); if (!n.delete(keyOf(i))) n.add(keyOf(i)); return n; })} />
                 <span className="min-w-0 flex-1"><span className="block font-semibold text-sm">{i.name}</span><span className="block text-sm">{formatFcfa(i.price)} → <b>{formatFcfa(i.next)}</b>{i.margin !== null ? ` · marge ${i.margin} %` : ""}</span>
+                  {i.promo && <span className="block text-xs text-muted">Après promotion : {formatFcfa(i.promoBefore ?? 0)} → {formatFcfa(i.promoAfter ?? 0)}</span>}
                   {(i.promo || i.special || i.belowCost) && <span className="block text-xs font-semibold text-warn">{[i.belowCost ? "Sous le coût" : "", i.promo ? "En promotion" : "", i.special ? "Tarif spécial" : ""].filter(Boolean).join(" · ")}</span>}</span>
               </label></li>
             ))}

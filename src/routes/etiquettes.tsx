@@ -19,6 +19,7 @@ export function EtiquettesPage() {
   const prods = useQuery({ queryKey: ["products-all", s.shopId], queryFn: () => listAll<Product>("products", s) });
   const variants = useQuery({ queryKey: ["variants-all-b", s.shopId], queryFn: () => listAll<VariantRow>("article_variants", s) });
   const stock = useQuery({ queryKey: ["labels-stock", s.shopId], queryFn: async () => ({ moves: await listAll<Move>("stock_moves", s), lots: await listAll<Lot>("article_lots", s) }) });
+  const pending = useQuery({ queryKey: ["labels-pending", s.shopId], queryFn: () => api<{ keys: string[] }>(s, "article.labels.pending"), retry: 0 });
   const [kind, setKind] = useState<LabelKind>("price"); const [formatId, setFormatId] = useState<string>(LABEL_FORMATS[0].id);
   const [search, setSearch] = useState(""); const [category, setCategory] = useState(""); const [arrival, setArrival] = useState("");
   const [picked, setPicked] = useState<Record<string, number>>({}); const [confirm, setConfirm] = useState(false);
@@ -64,6 +65,7 @@ export function EtiquettesPage() {
     for (const m of a.moves) { const l = lines.find((x) => x.productId === m.productId && (x.variantId ?? "") === (m.variantId ?? "")); if (l) next[l.key] = l.scale ? 1 : Math.min(MAX_LABELS, (next[l.key] ?? 0) + Math.max(1, Math.round(fromScaled(Math.abs(m.qty), l.scale)))); }
     setPicked(next);
   };
+  const toReprint = lines.filter((l) => pending.data?.keys.includes(l.key));
   const assign = async () => {
     setConfirm(false); setBusy(true); setErr(""); setMsg(""); let done = 0;
     try { for (const l of noCode) { await api(s, "article.barcode.assign", { productId: l.productId, variantId: l.variantId }); done++; } setMsg(`${done} code(s) interne(s) attribué(s).`); }
@@ -72,7 +74,8 @@ export function EtiquettesPage() {
   };
   const print = async () => {
     setBusy(true); setErr("");
-    try { const { buildLabelsPdf } = await import("@/lib/labels-pdf"); (await buildLabelsPdf(items(), kind, f)).save(`etiquettes-${kind === "price" ? "prix" : "produit"}-${f.id}.pdf`); }
+    try { const { buildLabelsPdf } = await import("@/lib/labels-pdf"); (await buildLabelsPdf(items(), kind, f)).save(`etiquettes-${kind === "price" ? "prix" : "produit"}-${f.id}.pdf`);
+      if (kind === "price") { await api(s, "article.labels.printed", { keys: chosen.map((l) => l.key) }).catch(() => { /* la liste « à réimprimer » gardera ces articles */ }); await qc.invalidateQueries({ queryKey: ["labels-pending", s.shopId] }); } }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
 
@@ -84,6 +87,12 @@ export function EtiquettesPage() {
         <label className="text-sm font-semibold flex flex-col gap-1">Format d'impression<select className="input" value={formatId} onChange={(e) => setFormatId(e.target.value)}>{LABEL_FORMATS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
         {arrivals.length > 0 && <label className="text-sm font-semibold flex flex-col gap-1">Reprendre un arrivage (quantités reçues)<select className="input" value={arrival} onChange={(e) => pickArrival(e.target.value)}><option value="">Aucun</option>{arrivals.map(([k, a]) => <option key={k} value={k}>Arrivage du {new Date(a.at).toLocaleDateString("fr-FR")} — {a.moves.length} ligne(s)</option>)}</select></label>}
       </section>
+      {kind === "price" && toReprint.length > 0 && (
+        <section className="card flex flex-col gap-2" aria-label="Étiquettes à réimprimer">
+          <p className="text-sm"><b>{toReprint.length} étiquette(s) à réimprimer</b> : prix modifié depuis la dernière impression (30 derniers jours).</p>
+          <button type="button" className="btn-ghost self-start" onClick={() => { setArrival(""); setPicked(Object.fromEntries(toReprint.map((l) => [l.key, 1]))); }}>Sélectionner ces articles</button>
+        </section>
+      )}
       <section className="card flex flex-col gap-2">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <input className="input" aria-label="Rechercher un article" placeholder="Rechercher un article" value={search} onChange={(e) => setSearch(e.target.value)} />

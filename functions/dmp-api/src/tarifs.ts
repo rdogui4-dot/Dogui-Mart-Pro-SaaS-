@@ -1,13 +1,21 @@
 import { createHash } from "node:crypto";
 import { MAX_CATEGORY_MARGINS, POSTPONE_DAYS, REVIEW_WINDOW_DAYS, bulkPrice, marginPct, parseSettings, reviewReason, suggestedPrice } from "../../../src/domain/tarifs";
 import { needFeature, saveProduct } from "./articles";
-import { PRICE_RIGHT, assertPriceChange, cleanReason, priceRole, priceSettings, reasonId, settingsId } from "./price-rights";
-import { evaluateForSale } from "./promotions";
+import { PRICE_RIGHT, assertPriceChange, cleanReason, priceRole, priceSettings, reasonId, settingsId, rowId } from "./price-rights";
+import { evaluateForSale, loadEnabledPromotions } from "./promotions";
+import { bundleGross } from "../../../src/domain/bundles";
+import { fromScaled, scaleOf, unitRowId } from "../../../src/domain/quantity";
 import { rightsOf } from "./pos-pro";
 import { saveVariant } from "./variants";
 import { HttpError, roleOf, type Ctx, type Row, type Store } from "./store";
 
 const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 30);
+/** Remise qu'une promotion active donnerait sur une unité vendue à ce prix. */
+async function promoOff(store: Store, ctx: Ctx, p: Row, v: Row | null, price: number, now: Date): Promise<number> {
+  const cost = Number((v ?? p).cost ?? 0);
+  const r = await evaluateForSale(store, ctx, [{ index: 0, productId: p.$id, keys: [...(v ? [v.$id] : []), ...(p.sku ? [`sku:${p.sku}`] : [])], category: p.category ? String(p.category) : undefined, qty: 1, baseAmount: price, unitCost: cost || undefined, eligible: true }], { now });
+  return r.lines[0]?.discount ?? 0;
+}
 const decisionId = (eventId: string) => `pr${createHash("sha1").update(eventId).digest("hex").slice(0, 30)}`;
 const scope = (ctx: Ctx) => ({ tenantId: ctx.tenantId, shopId: ctx.shopId });
 async function gate(store: Store, ctx: Ctx) {
@@ -116,8 +124,8 @@ export async function previewBulk(store: Store, ctx: Ctx, b: { category?: string
     const t: Row = v ?? p; const price = Number(t.price), cost = Number(t.cost ?? 0);
     const next = bulkPrice(price, cost, mode, value, cfg.roundStep); if (next === null) { skipped++; continue; } if (next === price) continue;
     const special = rules.some((r) => r.productId === p.$id && String(r.variantId ?? "") === (v?.$id ?? ""));
-    const promo = await evaluateForSale(store, ctx, [{ index: 0, productId: p.$id, keys: [...(v ? [v.$id] : []), ...(p.sku ? [`sku:${p.sku}`] : [])], category: p.category ? String(p.category) : undefined, qty: 1, baseAmount: next, unitCost: cost || undefined, eligible: true }], { now: new Date() });
-    items.push({ productId: p.$id, variantId: v?.$id ?? "", name: v ? `${p.name} — ${v.label}` : String(p.name), price, next, cost, margin: marginPct(next, cost), belowCost: cost > 0 && next < cost, promo: (promo.lines[0]?.discount ?? 0) > 0, special });
+    const discount = await promoOff(store, ctx, p, v, next, new Date()); const before = discount > 0 ? price - (await promoOff(store, ctx, p, v, price, new Date())) : 0;
+    items.push({ productId: p.$id, variantId: v?.$id ?? "", name: v ? `${p.name} — ${v.label}` : String(p.name), price, next, cost, margin: marginPct(next, cost), belowCost: cost > 0 && next < cost, promo: discount > 0, ...(discount > 0 ? { promoBefore: before, promoAfter: next - discount } : {}), special });
   }
   items.sort((a, z) => String(a.name).localeCompare(String(z.name), "fr"));
   return { items: items.slice(0, BULK_MAX), total: items.length, skipped };
@@ -166,4 +174,103 @@ export async function revertPrice(store: Store, ctx: Ctx, b: { id?: string }) {
   if (h.variantId) await saveVariant(store, ctx, { productId: String(h.productId), id: String(h.variantId), price, reason });
   else await saveProduct(store, ctx, { id: String(h.productId), data: { price }, reason });
   return { price };
+}
+
+// ---------------------------------------------------------------- à surveiller (lecture seule : promotions, bundles et tarifs gardent leurs modules)
+export type Watch = { kind: "loss" | "promo" | "tariff" | "bundle"; name: string; text: string; to: string };
+const fcfa = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} FCFA`;
+export async function listPriceWatch(store: Store, ctx: Ctx) {
+  await gate(store, ctx);
+  const products = (await store.scan("products", scope(ctx))).rows.filter((p) => !p.archived);
+  const variants = (await store.scan("article_variants", scope(ctx))).rows.filter((v) => !v.archived);
+  const byId = new Map(products.map((p) => [p.$id, p])); const variantById = new Map(variants.map((v) => [v.$id, v]));
+  const targets = products.filter((p) => p.kind !== "bundle").flatMap((p) => (p.hasVariants ? variants.filter((v) => v.productId === p.$id) : [null]).map((v) => ({ p, v, t: (v ?? p) as Row, name: v ? `${p.name} — ${v.label}` : String(p.name) })));
+  const items: Watch[] = [];
+  for (const { t, name } of targets) if (Number(t.cost ?? 0) > 0 && Number(t.price) < Number(t.cost)) items.push({ kind: "loss", name, text: `Vendu ${fcfa(Number(t.price))} pour un coût de ${fcfa(Number(t.cost))}.`, to: "/articles" });
+  const promos = await loadEnabledPromotions(store, ctx);
+  if (promos.length) {
+    const hit = targets.filter(({ p, v }) => promos.some((x) => (x.category && x.category === p.category) || x.itemIds.some((k) => k === p.$id || k === v?.$id || k === `sku:${p.sku}`))).slice(0, 100);
+    for (const { p, v, t, name } of hit) {
+      const price = Number(t.price), cost = Number(t.cost ?? 0);
+      const fixed = promos.find((x) => x.kind === "price" && (x.family ?? "simple") === "simple" && Date.parse(x.startAt) <= Date.now() && Date.parse(x.endAt) > Date.now() && x.value >= price && x.itemIds.some((k) => k === p.$id || k === v?.$id || k === `sku:${p.sku}`));
+      if (fixed) { items.push({ kind: "promo", name, text: `La promotion « ${fixed.name} » (${fcfa(fixed.value)}) ne réduit plus le prix normal de ${fcfa(price)}.`, to: "/promotions" }); continue; }
+      const off = await promoOff(store, ctx, p, v, price, new Date());
+      if (off > 0 && cost > 0 && price >= cost && price - off < cost) items.push({ kind: "promo", name, text: `Après promotion : ${fcfa(price - off)}, sous le coût de ${fcfa(cost)}.`, to: "/promotions" });
+    }
+  }
+  const rules = (await store.scan("article_price_rules", scope(ctx))).rows.filter((r) => r.active !== false && (!r.endsAt || Date.parse(String(r.endsAt)) > Date.now()));
+  for (const r of rules) {
+    const p = byId.get(String(r.productId)); if (!p) continue; const v = r.variantId ? variantById.get(String(r.variantId)) : null; if (r.variantId && !v) continue;
+    const unit = r.unit ? await store.get("article_units", unitRowId(p.$id, String(r.unit))) : null;
+    const normal = Number((v ?? p).price) * Number(unit?.factor ?? 1);
+    if (Number(r.price) >= normal) items.push({ kind: "tariff", name: v ? `${p.name} — ${v.label}` : String(p.name), text: `Tarif spécial à ${fcfa(Number(r.price))}, pas moins cher que le prix normal (${fcfa(normal)}).`, to: "/articles" });
+  }
+  for (const b of products.filter((p) => p.kind === "bundle")) {
+    const parts = (await store.list("article_components", { ...scope(ctx), bundleId: b.$id }, 50)).flatMap((c) => {
+      const p = byId.get(String(c.componentId)); const t = c.variantId ? variantById.get(String(c.variantId)) : p; if (!p || !t) return [];
+      return [{ unitPrice: Number(t.price), cost: Number(t.cost ?? 0), qty: fromScaled(Number(c.qty), scaleOf(p)) }];
+    });
+    if (!parts.length) continue;
+    const price = Number(b.price), cost = Math.round(parts.reduce((s, l) => s + l.cost * l.qty, 0)), separate = bundleGross(parts);
+    if (cost > 0 && price < cost) items.push({ kind: "bundle", name: String(b.name), text: `Bundle vendu ${fcfa(price)} pour un coût de ${fcfa(cost)}.`, to: "/bundles" });
+    else if (price > separate) items.push({ kind: "bundle", name: String(b.name), text: `Bundle à ${fcfa(price)}, plus cher que ses articles séparés (${fcfa(separate)}).`, to: "/bundles" });
+  }
+  return { items: items.slice(0, 50), total: items.length };
+}
+
+// ---------------------------------------------------------------- prix programmés (jamais appliqués seuls : une confirmation à la date prévue)
+const today = () => new Date().toISOString().slice(0, 10);
+const scheduleId = (ctx: Ctx, productId: string, variantId: string) => rowId("ps", `${ctx.tenantId}|${ctx.shopId}|${productId}|${variantId}`);
+type Planned = { productId: string; variantId: string; price: number; date: string; reason: string };
+const planned = (row: Row | null): Planned | null => { if (!row || row.action !== "price.schedule") return null; try { return JSON.parse(String(row.detail)) as Planned; } catch { return null; } };
+async function target(store: Store, ctx: Ctx, productId: string, variantId: string) {
+  const p = await store.get("products", productId); const v = variantId ? await store.get("article_variants", variantId) : null;
+  if (!p || p.tenantId !== ctx.tenantId || p.shopId !== ctx.shopId || p.archived || (variantId && (!v || v.productId !== p.$id || v.shopId !== ctx.shopId || v.archived))) throw new HttpError(404, "Article introuvable");
+  if (p.kind === "bundle") throw new HttpError(400, "Le prix d'un bundle se change dans Bundles");
+  if (p.hasVariants && !v) throw new HttpError(400, "Choisissez la variante");
+  return { p, v, t: (v ?? p) as Row, name: v ? `${p.name} — ${v.label}` : String(p.name) };
+}
+
+export async function schedulePrice(store: Store, ctx: Ctx, b: { productId?: string; variantId?: string; price?: unknown; date?: unknown; reason?: unknown }) {
+  await gate(store, ctx);
+  const { t } = await target(store, ctx, String(b.productId ?? ""), String(b.variantId ?? ""));
+  const price = Number(b.price); if (!Number.isInteger(price) || price <= 0) throw new HttpError(400, "Prix invalide");
+  const date = String(b.date ?? ""); const max = new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || date < today() || date > max) throw new HttpError(400, "Choisissez une date entre aujourd'hui et dans un an");
+  const reason = cleanReason(b.reason); if (!reason) throw new HttpError(400, "Indiquez le motif");
+  await assertPriceChange(store, ctx, Number(t.price), price, Number(t.cost ?? 0));
+  const id = scheduleId(ctx, String(b.productId), String(b.variantId ?? ""));
+  const row = { ...scope(ctx), userId: ctx.userId, action: "price.schedule", detail: JSON.stringify({ productId: b.productId, variantId: b.variantId ?? "", price, date, reason }) };
+  if (!(await store.create("audit_log", id, ctx.tenantId, row))) await store.update("audit_log", id, { action: row.action, detail: row.detail, userId: ctx.userId });
+  return { id, date };
+}
+
+export async function listScheduled(store: Store, ctx: Ctx) {
+  await gate(store, ctx);
+  const rows = (await store.scan("audit_log", { ...scope(ctx), action: "price.schedule" })).rows; const items = [];
+  for (const row of rows) {
+    const s = planned(row); if (!s) continue;
+    let x: Awaited<ReturnType<typeof target>>;
+    try { x = await target(store, ctx, s.productId, s.variantId); } catch { continue; } // article archivé ou supprimé
+    const promo = (await promoOff(store, ctx, x.p, x.v, s.price, new Date(`${s.date}T12:00:00Z`))) > 0;
+    items.push({ id: row.$id, ...s, name: x.name, current: Number(x.t.price), due: s.date <= today(), promo });
+  }
+  items.sort((a, z) => a.date.localeCompare(z.date) || a.name.localeCompare(z.name, "fr"));
+  return { items };
+}
+
+export async function decideScheduled(store: Store, ctx: Ctx, b: { id?: string; decision?: string; expected?: unknown }) {
+  await gate(store, ctx);
+  const row = await store.get("audit_log", String(b.id ?? "")); const s = row && row.tenantId === ctx.tenantId && row.shopId === ctx.shopId ? planned(row) : null;
+  if (!row || !s) throw new HttpError(404, "Programmation introuvable");
+  if (b.decision === "apply") {
+    if (s.date > today()) throw new HttpError(409, "La date prévue n'est pas encore arrivée.");
+    const { t } = await target(store, ctx, s.productId, s.variantId);
+    if (Number(t.price) !== Number(b.expected)) throw new HttpError(409, "Le prix a changé depuis l'affichage : vérifiez avant d'appliquer.");
+    if (s.variantId) await saveVariant(store, ctx, { productId: s.productId, id: s.variantId, price: s.price, reason: s.reason });
+    else await saveProduct(store, ctx, { id: s.productId, data: { price: s.price }, reason: s.reason });
+  } else if (b.decision === "cancel") { if ((await priceRole(store, ctx)) !== "full" && row.userId !== ctx.userId) throw new HttpError(403, "Seuls le propriétaire, le gérant ou son auteur annulent une programmation"); }
+  else throw new HttpError(400, "Décision inconnue");
+  await store.update("audit_log", row.$id, { action: `price.schedule.${b.decision}`, userId: ctx.userId });
+  return { id: row.$id, decision: b.decision };
 }

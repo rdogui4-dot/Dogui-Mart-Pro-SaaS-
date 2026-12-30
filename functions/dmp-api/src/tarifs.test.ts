@@ -106,3 +106,38 @@ describe("tarifs groupés, historique, règles", () => {
     expect((await ok(call("own", "price.review.list"))).items[0].suggested).toBe(1100);
   });
 });
+
+describe("prix programmés, surveillance, étiquettes", () => {
+  const day = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
+  it("rien ne change sans confirmation, ni avant la date ; refus si le prix a bougé", async () => {
+    const save = (date: string) => call("own", "price.schedule.save", { productId: pid, price: 1200, date, reason: "fêtes" });
+    expect((await save(day(-1))).status).toBe(400);
+    const { id } = await ok(save(day(5)));
+    expect((await ok(call("own", "price.schedule.list"))).items[0]).toMatchObject({ due: false, current: 1000, price: 1200 });
+    expect((await call("own", "price.schedule.decide", { id, decision: "apply", expected: 1000 })).status).toBe(409);
+    await ok(save(day(0))); expect(price(pid)).toBe(1000);
+    expect((await call("own", "price.schedule.decide", { id, decision: "apply", expected: 900 })).status).toBe(409);
+    await ok(call("own", "price.schedule.decide", { id, decision: "apply", expected: 1000 })); expect(price(pid)).toBe(1200);
+    expect((await ok(call("own", "price.schedule.list"))).items).toHaveLength(0);
+    expect((await call("mag", "price.schedule.save", { productId: pid, price: 1300, date: day(1), reason: "x" })).status).toBe(403);
+  });
+  it("surveillance : perte, promotion à prix fixe devenue inutile, bundle plus cher que ses articles ; lecture seule", async () => {
+    await ok(call("own", "article.save", { data: { name: "Perte", price: 100, cost: 150 } }));
+    const promo = (await ok(call("own", "promotion.save", { data: { name: "Fixe", kind: "price", scope: "items", value: 1000, startAt: new Date(Date.now() - 864e5).toISOString(), endAt: new Date(Date.now() + 864e6).toISOString() }, productIds: [pid] }))).id;
+    await ok(call("own", "promotion.status", { id: promo, to: "enabled" }));
+    await ok(call("own", "article.save", { data: { name: "Pack", price: 2500, kind: "bundle", qtyScale: 0 } }));
+    const pack = st.rows("products").find((p) => p.name === "Pack")!.$id;
+    await st.create("article_components", "comp1", T, { tenantId: T, shopId: shop, bundleId: pack, componentId: pid, variantId: "", qty: 2 });
+    const before = JSON.stringify([st.rows("products"), st.rows("promotions")]);
+    const w = (await ok(call("own", "price.watch"))).items;
+    expect(w.map((x: any) => `${x.kind}:${x.name}`).sort()).toEqual(["bundle:Pack", "loss:Perte", "promo:Riz"]);
+    expect(JSON.stringify([st.rows("products"), st.rows("promotions")])).toBe(before);
+  });
+  it("étiquettes : un prix changé attend sa réimpression", async () => {
+    expect((await ok(call("own", "article.labels.pending"))).keys).toEqual([]);
+    await ok(call("own", "article.save", { id: pid, data: { price: 1100 } }));
+    expect((await ok(call("own", "article.labels.pending"))).keys).toEqual([pid]);
+    await ok(call("own", "article.labels.printed", { keys: [pid] }));
+    expect((await ok(call("own", "article.labels.pending"))).keys).toEqual([]);
+  });
+});

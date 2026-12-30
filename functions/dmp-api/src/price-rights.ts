@@ -13,6 +13,7 @@ export async function priceRole(store: Store, ctx: Ctx): Promise<"full" | "deleg
 }
 const short = (prefix: string, v: string) => `${prefix}${createHash("sha1").update(v).digest("hex").slice(0, 30)}`;
 /** Réglages tarifaires de la boutique, rangés au journal (une ligne par boutique, sans colonne nouvelle). */
+export const rowId = (prefix: string, v: string) => short(prefix, v);
 export const settingsId = (ctx: Ctx) => short("tr", `${ctx.tenantId}|${ctx.shopId}`);
 export async function priceSettings(store: Store, ctx: Ctx): Promise<PriceSettings> {
   const row = await store.get("audit_log", settingsId(ctx));

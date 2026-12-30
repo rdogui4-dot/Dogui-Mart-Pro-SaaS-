@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Tag } from "lucide-react";
-import { ModuleHeader, Segmented } from "@/components/kit";
+import { ModuleHeader } from "@/components/kit";
 import { BulkTab } from "./tarifs-bulk";
 import { HistoryTab } from "./tarifs-history";
 import { RulesTab } from "./tarifs-rules";
+import { ScheduledList, ScheduledTab } from "./tarifs-scheduled";
+import { WatchList } from "./tarifs-watch";
+import { TabMenu } from "@/components/TabMenu";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { formatFcfa } from "@/domain/money";
@@ -14,7 +17,9 @@ type Item = { eventId: string; productId: string; variantId: string; name: strin
 type Delegate = { userId: string; name: string; role: string; delegate: boolean };
 const REASON: Record<ReviewReason, string> = { loss: "Vente à perte", margin: "Marge sous le minimum", cost_up: "Coût en hausse", cost_down: "Coût en baisse" };
 
-type Tab = "review" | "bulk" | "history" | "rules";
+type Tab = "review" | "bulk" | "planned" | "history" | "rules";
+
+const TABS: [Tab, string][] = [["review", "Alertes"], ["bulk", "Tarifs"], ["planned", "Programmés"], ["history", "Historique"], ["rules", "Règles"]];
 
 export function TarifsPage() {
   const { session } = useSession(); const s = session!; const qc = useQueryClient(); const owner = s.role === "owner";
@@ -26,9 +31,15 @@ export function TarifsPage() {
   return (
     <div className="flex flex-col gap-4">
       <ModuleHeader icon={Tag} title="Gestion Tarifaire" subtitle="Prix à revoir, tarifs, historique et règles" />
-      <Segmented label="Rubrique" value={tab} onChange={(t) => { setMsg(""); setTab(t); }} options={[["review", "Alertes"], ["bulk", "Tarifs"], ["history", "Historique"], ["rules", "Règles"]]} />
+      <TabMenu>
+        <nav aria-label="Rubrique" className="flex rounded-xl border border-line bg-subtle p-1 gap-1">
+          {TABS.map(([k, l]) => <button key={k} type="button" aria-current={tab === k ? "true" : undefined} onClick={() => { setMsg(""); setTab(k); }} className={`flex-1 min-h-10 rounded-lg px-3 text-sm font-semibold ${tab === k ? "bg-surface text-brand shadow-[var(--shadow-card)]" : "text-soft"}`}>{l}</button>)}
+        </nav>
+      </TabMenu>
       {msg && <p className="text-sm text-ok" role="status">{msg}</p>}
       {tab === "bulk" && <BulkTab onDone={done} />}
+      {tab === "planned" && <ScheduledTab onDone={done} />}
+      {tab === "review" && <ScheduledList dueOnly onDone={done} />}
       {tab === "history" && <HistoryTab onDone={done} />}
       {tab === "rules" && <RulesTab onDone={done} />}
       {tab === "review" && <section className="flex flex-col gap-3" aria-label="Prix à revoir">
@@ -38,6 +49,7 @@ export function TarifsPage() {
         {reviews.data && !reviews.data.items.length && <p className="card text-sm text-muted">Aucun prix à revoir. Les alertes apparaissent après une réception qui change le coût d'un article.</p>}
         {reviews.data?.items.map((i) => <Review key={i.eventId} item={i} onDone={done} />)}
       </section>}
+      {tab === "review" && <WatchList />}
       {tab === "rules" && owner && (
         <section className="card flex flex-col gap-2" aria-label="Délégués aux prix">
           <h2 className="font-semibold">Délégués aux prix</h2>

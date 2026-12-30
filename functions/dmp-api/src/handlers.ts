@@ -1,6 +1,6 @@
 import { preorderRun, preorderSet, preorderStatus } from "./preorder";
-import { applyBulk, decidePriceReview, getPriceSettings, listPriceDelegates, listPriceHistory, listPriceReviews, previewBulk, revertPrice, savePriceSettings, setPriceDelegate } from "./tarifs";
-import { assignBarcode } from "./labels";
+import { applyBulk, decidePriceReview, decideScheduled, listPriceWatch, listScheduled, schedulePrice, getPriceSettings, listPriceDelegates, listPriceHistory, listPriceReviews, previewBulk, revertPrice, savePriceSettings, setPriceDelegate } from "./tarifs";
+import { assignBarcode, markLabelsPrinted, pendingLabels } from "./labels";
 import { aiUsage as meUsage, evalRun as meEval } from "./master-eval";
 import { activityList } from "./activity";
 import { inviteAccept, inviteCreate, inviteList, invitePeek, inviteRenew, inviteRevoke } from "./invites";
@@ -230,6 +230,9 @@ export const TENANT_LEVEL = new Set(["security.events", "security.status", "secu
 
 export const ACTIONS = {
   checkout: (s: Store, c: Ctx, b: CheckoutInput) => checkout(s, c, b),
+  "article.labels.pending": (s: Store, c: Ctx) => pendingLabels(s, c), "article.labels.printed": (s: Store, c: Ctx, b: { keys?: unknown }) => markLabelsPrinted(s, c, b),
+  "price.watch": (s: Store, c: Ctx) => listPriceWatch(s, c), "price.schedule.list": (s: Store, c: Ctx) => listScheduled(s, c),
+  "price.schedule.save": (s: Store, c: Ctx, b: Parameters<typeof schedulePrice>[2]) => schedulePrice(s, c, b), "price.schedule.decide": (s: Store, c: Ctx, b: Parameters<typeof decideScheduled>[2]) => decideScheduled(s, c, b),
   "article.barcode.assign": (s: Store, c: Ctx, b: { productId?: string; variantId?: string }) => assignBarcode(s, c, b),
   "price.review.list": (s: Store, c: Ctx) => listPriceReviews(s, c), "price.review.decide": (s: Store, c: Ctx, b: Parameters<typeof decidePriceReview>[2]) => decidePriceReview(s, c, b),
   "price.delegate.list": (s: Store, c: Ctx) => listPriceDelegates(s, c), "price.delegate.set": (s: Store, c: Ctx, b: { userId?: string; on?: boolean }) => setPriceDelegate(s, c, b),
