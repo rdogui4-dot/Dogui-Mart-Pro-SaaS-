@@ -31,3 +31,7 @@ Demande validée : `docs/demarque-et-pertes.md`. Aucun code modifié à ce stade
 - Formules : déclaration des pertes à partir de Business ; péremption avec les formules qui ont les lots.
 
 Le traitement fiscal des destructions et des dons reste à confirmer avec le comptable.
+
+## Avancement
+- Lot 1 (branche `claude/demarque-lot1`) : écran « Pertes » (Business et Pro). Signalement par la Caisse ou le Stock, validation par le propriétaire, le gérant ou un délégué aux pertes, seuil d'accord du propriétaire réglable (25 000 FCFA au coût), annulation par mouvement inverse, coût figé ; ICompta valorise à ce coût (et au coût de la variante), sans proposer d'écriture pour une perte annulée. Sans nouvelle colonne.
+- Limites : photo non prise en charge ; les articles à numéro de série restent gérés dans Séries ; les rapports Stock existants comptent encore une perte annulée (à corriger au lot 4) ; en ligne seulement.

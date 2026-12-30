@@ -2,7 +2,7 @@
 import { BookOpen, Boxes, Settings, ShoppingCart, Receipt, TrendingUp, type LucideIcon } from "lucide-react";
 import { can, type Perm } from "@/lib/session";
 import { planAllows } from "@/domain/features";
-import { BarChart3, Boxes as BoxesI, Brain, Building2, Calculator, ClipboardCheck, CreditCard, LayoutDashboard, Megaphone, Package, Settings as SettingsI, ShoppingCart as CartI, Truck, UserCog, Users, Wallet, Landmark, ShieldCheck, Tags, Tag } from "lucide-react";
+import { BarChart3, Boxes as BoxesI, Brain, Building2, Calculator, ClipboardCheck, CreditCard, LayoutDashboard, Megaphone, Package, Settings as SettingsI, ShoppingCart as CartI, Truck, UserCog, Users, Wallet, Landmark, ShieldCheck, Tags, Tag, PackageX } from "lucide-react";
 
 export type NavItem = { to: string; label: string; hint: string; perm: Perm; /** autres adresses du même module (onglets) */ also?: string[]; /** s'ouvre en fenêtre sur place (pas de changement de page) */ modal?: boolean };
 export type Space = { id: string; label: string; icon: LucideIcon; hint: string; items: NavItem[] };
@@ -18,6 +18,7 @@ export const SPACES: Space[] = [
     { to: "/articles", label: "Articles", hint: "Catalogue, photos et prix", perm: "stock" },
     { to: "/bundles", label: "Bundles", hint: "Packs d'articles à prix propre", perm: "stock" },
     { to: "/inventaire", label: "Inventaire", hint: "Comptage et écarts", perm: "stock" },
+    { to: "/pertes", label: "Pertes", hint: "Casse, périmés, dons : déclarer et valider", perm: "stock" },
     { to: "/etiquettes", label: "Étiquettes", hint: "Prix et codes-barres à imprimer", perm: "stock" },
     { to: "/tableau", label: "Alertes articles", hint: "Péremption, marges, meilleurs articles", perm: "stock" },
   ] },
@@ -44,7 +45,7 @@ export const SPACES: Space[] = [
 
 /** Formule : une entrée Pro absente de la formule n'est pas proposée (même règle qu'avant la refonte). */
 export function planVisible(to: string, plan: string | undefined): boolean {
-  return ((to !== "/articles" && to !== "/tarifs") || planAllows(plan, "articles")) && (to !== "/pilotage" || planAllows(plan, "proDashboard")) && (to !== "/caisse-pro" || planAllows(plan, "smartPosPro")) && (to !== "/depenses-pro" || planAllows(plan, "expensesPro")) && ((to !== "/caisse" && to !== "/ventes" && to !== "/depenses") || planAllows(plan, "smartPos"));
+  return ((to !== "/articles" && to !== "/tarifs" && to !== "/pertes") || planAllows(plan, "articles")) && (to !== "/pilotage" || planAllows(plan, "proDashboard")) && (to !== "/caisse-pro" || planAllows(plan, "smartPosPro")) && (to !== "/depenses-pro" || planAllows(plan, "expensesPro")) && ((to !== "/caisse" && to !== "/ventes" && to !== "/depenses") || planAllows(plan, "smartPos"));
 }
 
 type Who = Parameters<typeof can>[0];
@@ -61,6 +62,7 @@ export const KIT_MODULES: KitModule[] = [
   { id: "articles", to: "/articles", label: "Articles & Catalogue", hint: "Catalogue, photos, prix, bundles", perm: "stock", also: ["/bundles", "/tableau"], icon: Package },
   { id: "stock", to: "/stock", label: "Stocks & Inventaires", hint: "Quantités, mouvements, transferts, alertes", perm: "stock", icon: BoxesI },
   { id: "count", to: "/inventaire", label: "Inventaires (Silent Count)", hint: "Comptage aveugle, écarts, validation", perm: "stock", icon: ClipboardCheck },
+  { id: "losses", to: "/pertes", label: "Pertes", hint: "Casse, périmés, dons", perm: "stock", icon: PackageX },
   { id: "labels", to: "/etiquettes", label: "Étiquettes", hint: "Prix et codes-barres à imprimer", perm: "stock", icon: Tags },
   { id: "tarifs", to: "/tarifs", label: "Gestion Tarifaire", hint: "Prix à revoir et délégués", perm: "stock", icon: Tag },
   { id: "purchases", to: "/achats", label: "Achats & Fournisseurs", hint: "Commandes, réceptions, factures", perm: "purchases", icon: Truck },
@@ -81,7 +83,7 @@ export const KIT_MODULES: KitModule[] = [
 export const PINNED_MODULES = ["dashboard", "master"];
 export const KIT_GROUPS: { id: string; label: string; modules: string[] }[] = [
   { id: "vendre", label: "Vendre", modules: ["pos", "crm", "promo"] },
-  { id: "stock", label: "Articles et stock", modules: ["articles", "stock", "count", "labels"] },
+  { id: "stock", label: "Articles et stock", modules: ["articles", "stock", "count", "losses", "labels"] },
   { id: "acheter", label: "Acheter et dépenser", modules: ["purchases", "expenses"] },
   { id: "piloter", label: "Piloter", modules: ["reports"] },
   { id: "compta", label: "Comptabilité et finance", modules: ["fini", "icompta", "invest"] },
@@ -92,6 +94,8 @@ export const moduleHref = (m: KitModule) => (m.onglet ? `${m.to}?onglet=${m.ongl
 export function kitModulesFor(session: Who, plan: string | undefined): KitModule[] {
   return KIT_MODULES.flatMap((m) => {
     if (m.id === "dashboard" && !can(session, "reports")) return [{ ...m, to: "/accueil", perm: "pos" as Perm, also: [] }].filter(() => !!session);
+    // un vendeur sans accès au stock signale quand même une casse
+    if (m.id === "losses" && !can(session, "stock") && can(session, "pos") && planVisible(m.to, plan)) return [{ ...m, perm: "pos" as Perm }];
     return can(session, m.perm) && planVisible(m.to, plan) ? [m] : [];
   });
 }
