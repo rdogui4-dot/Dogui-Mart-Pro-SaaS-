@@ -1,7 +1,8 @@
 /** Lecture d'un message de commande par règles (sans IA, hors ligne). Le texte est une simple donnée : rien n'en est exécuté.
  *  Principe : une ligne n'est « sûre » que si un seul article correspond ; sinon le commerçant choisit, rien n'est deviné. */
 export type Entry = { key: string; productId: string; variantId?: string; name: string; sku?: string; barcode?: string; unit?: string; units: string[] };
-export type OrderLine = { raw: string; qty: number; unit: string; status: "sure" | "choose" | "missing"; key: string; candidates: string[]; note: string };
+export type OrderLine = { raw: string; qty: number; unit: string; status: "sure" | "choose" | "missing"; key: string; candidates: string[]; note: string; phrase: string };
+export type Alias = { phrase: string; key: string };
 export type ParsedOrder = { lines: OrderLine[]; ignored: string[] };
 
 const NUMBERS: Record<string, number> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20, douzaine: 12 };
@@ -57,6 +58,8 @@ export function readSegment(seg: string): Read {
   return { qty, explicit, unit, tokens, ...(m ? { measure: { qty: Number(m[1]), unit: m[2]! } } : {}) };
 }
 
+/** Forme comparable d'un surnom : la même à l'écriture et à la lecture. */
+export const phraseKey = (s: string): string => words(words(s).join(" ")).join(" ");
 type Indexed = { e: Entry; words: string[] };
 function find(index: Indexed[], tokens: string[]) {
   const has = (x: Indexed, t: string, fuzzy: boolean) => x.words.some((w) => w === t || (t.length >= 4 && !/\d/.test(t) && w.startsWith(t)) || (fuzzy && almost(w, t)));
@@ -69,27 +72,32 @@ function find(index: Indexed[], tokens: string[]) {
   return null;
 }
 
-export function parseOrder(text: string, catalog: Entry[]): ParsedOrder {
+export function parseOrder(text: string, catalog: Entry[], aliases: Alias[] = []): ParsedOrder {
+  const known = new Map(aliases.map((a) => [a.phrase, a.key]));
   const index = catalog.map((e) => ({ e, words: words(e.name) })); const lines: OrderLine[] = []; const ignored: string[] = [];
   for (const raw of segments(text)) {
     const code = raw.trim().toLowerCase(); const coded = catalog.find((e) => [e.sku, e.barcode].some((c) => c && c.toLowerCase() === code));
-    if (coded) { lines.push({ raw, qty: 1, unit: "", status: "sure", key: coded.key, candidates: [coded.key], note: "" }); continue; }
+    if (coded) { lines.push({ raw, qty: 1, unit: "", status: "sure", key: coded.key, candidates: [coded.key], note: "", phrase: "" }); continue; }
     const r = readSegment(raw); if (!r.tokens.length) { ignored.push(raw); continue; }
-    let { qty, unit } = r; let found = find(index, r.tokens);
+    let { qty, unit } = r; const phrase = phraseKey(r.tokens.join(" "));
+    // surnom retenu par la boutique : il l'emporte, tant que l'article existe encore
+    const nick = catalog.find((e) => e.key === known.get(phrase));
+    if (nick) { lines.push({ raw, qty, unit: nick.units.includes(unit) ? unit : "", status: "sure", key: nick.key, candidates: [nick.key], note: "Surnom retenu", phrase }); continue; }
+    let found = find(index, r.tokens);
     // « 2 kg de sucre » pour un article vendu au kilo : la mesure est la quantité
     if (r.measure) { const w = find(index, r.tokens.filter((t) => t !== `${r.measure!.qty}${r.measure!.unit}`)); if (w && w.hits.every((x) => x.e.unit === r.measure!.unit) && !found) { found = w; qty = r.measure.qty; } }
     // « boîte d'allumettes » : le mot fait peut-être partie du nom
     if (!found && unit) { const w = find(index, [...r.tokens, unit]); if (w) { found = w; unit = ""; } }
     if (!found) {
       const near = index.map((x) => ({ x, n: r.tokens.filter((t) => x.words.includes(t)).length })).filter((c) => c.n > 0 && c.n * 2 >= r.tokens.length).sort((a, z) => z.n - a.n).slice(0, 8).map((c) => c.x.e.key);
-      if (!near.length && !r.explicit) ignored.push(raw); else lines.push({ raw, qty, unit: "", status: near.length ? "choose" : "missing", key: "", candidates: near, note: near.length ? "Aucun article exact : vérifiez la proposition" : "Article introuvable" });
+      if (!near.length && !r.explicit) ignored.push(raw); else lines.push({ raw, qty, unit: "", status: near.length ? "choose" : "missing", key: "", candidates: near, note: near.length ? "Aucun article exact : vérifiez la proposition" : "Article introuvable", phrase });
       continue;
     }
     const candidates = found.hits.slice(0, 8).map((x) => x.e.key); const one = found.hits.length === 1 ? found.hits[0]!.e : undefined;
     let status: OrderLine["status"] = found.sure ? "sure" : "choose"; let note = found.typo ? "Orthographe proche : à confirmer" : found.sure ? "" : "Plusieurs articles possibles";
     if (unit && one) { if (!one.units.includes(unit)) { if (unit === "carton") { status = "choose"; note = "« carton » non défini pour cet article : compté à l'unité"; } unit = ""; } }
     else if (unit && !one && !found.hits.every((x) => x.e.units.includes(unit))) unit = "";
-    lines.push({ raw, qty, unit, status, key: status === "sure" ? one!.key : "", candidates, note });
+    lines.push({ raw, qty, unit, status, key: status === "sure" ? one!.key : "", candidates, note, phrase });
   }
   return { lines, ignored };
 }

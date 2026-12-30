@@ -23,6 +23,16 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   await step("hors ligne : la lecture marche toujours", async () => {
     await page.context().setOffline(true); await open(); await page.getByRole("button", { name: "Ajouter 2 ligne(s) au panier" }).waitFor(); await page.context().setOffline(false);
   });
+  await step("surnom retenu puis appliqué et effaçable", async () => {
+    const paste = async (t) => { await page.goto(h.url("pos")); await page.getByText("Huile Dinor 1 L").first().waitFor(); await page.getByRole("button", { name: "Coller une commande" }).click(); await page.getByLabel("Message du client").fill(t); await page.getByRole("button", { name: "Lire le message" }).click(); };
+    await paste("2 bissap"); const select = page.getByRole("combobox", { name: "Article de la ligne 1" }); await select.selectOption(await select.locator("option", { hasText: "Savon" }).getAttribute("value"));
+    await page.getByLabel("Retenir « bissap » pour cet article").check(); await noOverflow(); await page.screenshot({ path: path.join(OUT, "commande-surnom.png") });
+    await page.getByRole("button", { name: "Ajouter 1 ligne(s) au panier" }).click(); await page.getByText("1 ligne(s) ajoutée(s)", { exact: false }).waitFor();
+    for (let i = 0; i < 50 && !(await call("order.alias.list", {}, shop)).body.data.items.length; i++) await page.waitForTimeout(100);
+    await paste("3 bissap"); await page.getByText("Surnom retenu").waitFor();
+    await page.getByRole("button", { name: "Modifier le message" }).click(); await page.getByText("Surnoms retenus (1)").click(); await page.getByRole("button", { name: "Effacer le surnom bissap" }).click();
+    await page.getByText("Surnoms retenus (1)").waitFor({ state: "detached" });
+  });
   await h.close();
   console.log(process.exitCode ? "ÉCHEC" : "TOUT PASSE");
 })();

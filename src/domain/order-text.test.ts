@@ -31,4 +31,10 @@ describe("import de commande par texte", () => {
     expect(one("HD1")).toMatchObject({ status: "sure", key: "huile" });
     expect(almost("tomate", "tomtae")).toBe(true); expect(almost("riz", "ris")).toBe(false);
   });
+  it("surnom retenu : il l'emporte ; oublié si l'article n'existe plus", () => {
+    const nicks = [{ phrase: "petit riz", key: "riz5" }, { phrase: "bissap", key: "disparu" }];
+    expect(parseOrder("2 le petit riz", catalog, nicks).lines[0]).toMatchObject({ status: "sure", key: "riz5", qty: 2, note: "Surnom retenu" });
+    expect(parseOrder("petits riz", catalog, nicks).lines[0]!.key).toBe("riz5");
+    expect(parseOrder("2 bissap", catalog, nicks).lines[0]!.status).toBe("missing");
+  });
 });

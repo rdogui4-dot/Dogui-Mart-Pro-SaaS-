@@ -41,3 +41,5 @@ Reconnaissance par règles, sans IA : les fautes importantes, les messages vocau
 ## Avancement
 - Lot 1 (branche `claude/import-texte-lot1`) : bouton « Coller une commande » à la Caisse (Business et Pro), lecture par règles sur l'appareil (`src/domain/order-text.ts`), vérification ligne par ligne, ajout au panier. Le message n'est ni enregistré ni envoyé.
 - Limites : essayé sur des messages écrits pour les tests, pas sur de vrais messages clients ; français seulement ; articles à numéro de série à scanner.
+- Lot 2 (branche `claude/import-texte-lot2`) : après avoir choisi l'article d'une ligne non sûre, case « Retenir ce surnom » (décochée par défaut). Surnoms partagés par les caisses de la boutique, utilisables hors ligne, listés et effaçables par le gérant ou le propriétaire. Une ligne ignorée peut être reprise comme article. Sans nouvelle table.
+- Limites : le surnom doit être écrit de la même façon (accents, pluriels et majuscules mis à part) ; un surnom retenu l'emporte sur les autres articles possibles.
