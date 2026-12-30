@@ -147,9 +147,9 @@ export async function listPriceHistory(store: Store, ctx: Ctx) {
   await gate(store, ctx);
   const rows = (await store.scan("price_history", scope(ctx))).rows.filter((h) => !h.$id.endsWith("_p0") && Number(h.oldPrice) !== Number(h.newPrice))
     .sort((a, z) => String(z.$createdAt ?? "").localeCompare(String(a.$createdAt ?? ""))).slice(0, 50);
-  const items = []; const latest = new Set<string>(); // seul le dernier changement d'un article peut être annulé
+  const items = []; const latest = new Map<string, string>(); // seul le dernier changement d'un article peut être annulé ; à date égale, le prix actuel départage
   for (const h of rows) {
-    const key = `${h.productId}|${h.variantId ?? ""}`; const last = !latest.has(key); latest.add(key);
+    const key = `${h.productId}|${h.variantId ?? ""}`; const at = String(h.$createdAt ?? ""); if (!latest.has(key)) latest.set(key, at); const last = latest.get(key) === at;
     const p = await store.get("products", String(h.productId)); const v = h.variantId ? await store.get("article_variants", String(h.variantId)) : null;
     const who = await store.get("staff", String(h.userId)); const why = await store.get("audit_log", reasonId(h.$id)); const t = v ?? p;
     items.push({ id: h.$id, name: v ? `${p?.name ?? "?"} — ${v.label}` : String(p?.name ?? "Article supprimé"), oldPrice: Number(h.oldPrice), newPrice: Number(h.newPrice), at: String(h.$createdAt ?? ""), by: who && who.tenantId === ctx.tenantId ? String(who.name) : "Propriétaire", reason: why ? String(why.detail) : "", revertible: last && !!t && !t.archived && Number(t.price) === Number(h.newPrice) });

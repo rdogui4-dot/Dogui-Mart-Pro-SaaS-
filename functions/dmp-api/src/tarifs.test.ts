@@ -79,8 +79,13 @@ describe("tarifs groupés, historique, règles", () => {
     await ok(call("own", "price.bulk.apply", { items, reason: "tarif 2027" })); expect([price(other), price(pid)]).toEqual([2200, 1100]);
     const h = (await ok(call("own", "price.history"))).items; expect(h).toHaveLength(2); expect(h[0]).toMatchObject({ reason: "tarif 2027", revertible: true });
     const riz = h.find((x: any) => x.name === "Riz");
-    await ok(call("own", "article.save", { id: pid, data: { price: 1200 } })); await ok(call("own", "article.save", { id: pid, data: { price: 1100 } }));
+    const age = (day: string) => { for (const r of st.rows("price_history")) if (!String(r.$createdAt).startsWith("2026-01")) r.$createdAt = `${day}T00:00:00.000Z`; };
+    age("2026-01-01"); await ok(call("own", "article.save", { id: pid, data: { price: 1200 } }));
+    age("2026-01-02"); await ok(call("own", "article.save", { id: pid, data: { price: 1100 } }));
     expect((await ok(call("own", "price.history"))).items.filter((x: any) => x.name === "Riz" && x.revertible)).toHaveLength(1);
+    for (const r of st.rows("price_history")) r.$createdAt = "2027-01-01T00:00:00.000Z"; // même instant
+    const same = (await ok(call("own", "price.history"))).items.filter((x: any) => x.name === "Riz" && x.revertible);
+    expect(same.length).toBeGreaterThan(0); expect(same.every((x: any) => x.newPrice === 1100)).toBe(true);
     await ok(call("own", "price.revert", { id: riz.id })); expect(price(pid)).toBe(1000);
     expect((await call("own", "price.revert", { id: riz.id })).status).toBe(409);
   });
