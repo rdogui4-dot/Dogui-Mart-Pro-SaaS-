@@ -33,6 +33,16 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     await page.getByRole("button", { name: "Modifier le message" }).click(); await page.getByText("Surnoms retenus (1)").click(); await page.getByRole("button", { name: "Effacer le surnom bissap" }).click();
     await page.getByText("Surnoms retenus (1)").waitFor({ state: "detached" });
   });
+  await step("réponse à copier et mise en attente au nom du client", async () => {
+    await call("entity.save", { table: "customers", data: { name: "Awa Diop", phone: "771234567" } }, shop);
+    await page.goto(h.url("pos")); await page.evaluate(() => localStorage.clear()).catch(() => {}); await page.goto(h.url("pos")); await page.getByText("Huile Dinor 1 L").first().waitFor();
+    await page.getByRole("button", { name: "Coller une commande" }).click(); await page.getByLabel("Message du client").fill("2 huile dinor\n3 bananes\n+221 77 123 45 67"); await page.getByRole("button", { name: "Lire le message" }).click();
+    need((await page.getByRole("combobox", { name: "Client (facultatif)" }).locator("option:checked").innerText()).includes("Awa Diop"), "client non reconnu");
+    await page.getByRole("button", { name: "Préparer la réponse" }).click(); const reply = (await page.getByLabel("Réponse à envoyer").inputValue()).replace(/\s/g, " ");
+    need(reply.includes("Total indicatif : 3 000 FCFA") && reply.includes("3 bananes"), reply); await noOverflow(); await page.screenshot({ path: path.join(OUT, "commande-reponse.png") });
+    await page.getByRole("dialog", { name: "Coller une commande" }).getByRole("button", { name: "Mettre en attente" }).click(); await page.getByText("Panier mis en attente", { exact: false }).waitFor();
+    need((await page.getByText("Panier mis en attente", { exact: false }).innerText()).includes("Awa Diop"), "nom du client");
+  });
   await h.close();
   console.log(process.exitCode ? "ÉCHEC" : "TOUT PASSE");
 })();

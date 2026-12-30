@@ -112,7 +112,14 @@ export function PosPage() {
       return [...c, { key, productId: p.$id, name: d.name, unitPrice: base, basePrice: base, qty: Math.min(1, d.left), scale: scaleOf(p as never), damaged: d.id, damagedPrice: d.price, ...(d.variantId ? { variantId: d.variantId } : {}) }]; });
   }
   const [order, setOrder] = useState(false);
-  const addOrder = (items: OrderItem[]) => { const failed: string[] = []; for (const it of items) { try { addLine(it.p, it.qty, it.unit, it.v); } catch (e) { failed.push(`${it.p.name} : ${(e as Error).message}`); } } setOrder(false); setMsg(failed.length ? failed.join(" · ") : `${items.length} ligne(s) ajoutée(s) au panier : vérifiez avant d'encaisser.`); };
+  const [holdOrder, setHoldOrder] = useState(false);
+  const addOrder = (items: OrderItem[], client: string, hold: boolean) => {
+    // « en attente » ne mélange jamais la commande avec un panier déjà commencé
+    if (hold && cart.length) { setOrder(false); return setMsg("Un panier est en cours : mettez-le d'abord en attente, puis recollez la commande."); }
+    const failed: string[] = []; for (const it of items) { try { addLine(it.p, it.qty, it.unit, it.v); } catch (e) { failed.push(`${it.p.name} : ${(e as Error).message}`); } }
+    setOrder(false); if (client) setCustomerId(client); setHoldOrder(hold && !failed.length);
+    setMsg(failed.length ? failed.join(" · ") : `${items.length} ligne(s) ajoutée(s) au panier : vérifiez avant d'encaisser.`);
+  };
   const byCode = (code: string) => {
     const damagedHit = damagedQ.data?.items.find((x) => x.code === code); if (damagedHit) { addDamaged(damagedHit); setScan(false); return; }
     const v = variantsQ.data?.find((x) => x.barcode === code || x.sku === code); const vp = v && products.data?.find((x) => x.$id === v.productId && !x.archived);
@@ -179,6 +186,9 @@ export function PosPage() {
     resume: (h: HeldCart<PosLine>) => { if (cart.length) return setMsg("Mettez d'abord le panier en cours en attente (ou videz-le) avant d'en reprendre un autre."); const known = new Set((products.data ?? []).filter((x) => !x.archived).map((x) => x.$id)); const lines = h.lines.filter((l) => known.has(l.productId)); setCart(lines); setCustomerId(h.customerId); setCoupon(h.coupon); setCouponIn(h.coupon); setHeld(removeHeld<PosLine>(s.shopId, h.id)); setResume(false); setMsg(lines.length < h.lines.length ? `Panier repris : ${h.lines.length - lines.length} article(s) retiré(s) du catalogue entre-temps. Prix et promotions recalculés.` : "Panier repris : prix et promotions recalculés à l'instant."); },
   };
 
+  // le panier de la commande est d'abord affiché à jour, puis mis en attente
+  useEffect(() => { if (holdOrder && cart.length) { setHoldOrder(false); act.hold(); } }, [holdOrder, cart]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** Validation définitive (après confirmation explicite). Le serveur revérifie prix, remises, stock, plafond de crédit, références et idempotence (clientId) ; la vente est mise en file locale puis envoyée. */
   async function submit() {
     setMsg(""); if (!payState.ok) return setMsg(payState.errors[0] ?? "Paiement incohérent"); setBusy(true);
@@ -212,7 +222,7 @@ export function PosPage() {
         <button className="btn" aria-label="Scanner" onClick={() => setScan(true)}><ScanLine /></button>
         {smart && <button type="button" className="btn-ghost icon-btn" aria-label="Coller une commande" title="Coller une commande" onClick={() => setOrder(true)}><ClipboardPaste size={20} aria-hidden="true" /></button>}
       </div>
-      {order && <OrderPaste products={(products.data ?? []) as (Product & { $id: string })[]} variants={variantsQ.data ?? []} units={unitsQ.data ?? []} levels={stock.data} onClose={() => setOrder(false)} onAdd={addOrder} />}
+      {order && <OrderPaste products={(products.data ?? []) as (Product & { $id: string })[]} variants={variantsQ.data ?? []} units={unitsQ.data ?? []} levels={stock.data} customers={customers.data ?? []} shop={String((shop.data as { name?: string } | null | undefined)?.name ?? "")} onClose={() => setOrder(false)} onAdd={addOrder} />}
       {!!damagedQ.data?.items.length && <details className="card !py-2"><summary className="text-sm font-semibold min-h-10 flex items-center cursor-pointer">Articles abîmés à prix réduit ({damagedQ.data.items.length})</summary>
         <div className="flex flex-wrap gap-2 pt-2">{damagedQ.data.items.map((d) => <button key={d.id} type="button" className="btn-ghost text-sm" onClick={() => addDamaged(d)}>{d.name} · {formatFcfa(d.price)} ({d.left})</button>)}</div></details>}
       {pro && <div className="flex items-center gap-2 text-xs text-muted"><button className="chip max-sm:!min-h-9 max-sm:!py-1 max-sm:!px-3 max-sm:text-xs" aria-pressed={favOnly} onClick={() => setFavOnly(!favOnly)}>★ Favoris ({favs.ids.length})</button><button className="chip hidden sm:inline-flex" onClick={dens.toggle}>{dens.density === "compact" ? "Cartes larges" : "Cartes compactes"}</button><span className="hidden sm:inline">F2 recherche · F4 encaisser · F8 vider</span></div>}

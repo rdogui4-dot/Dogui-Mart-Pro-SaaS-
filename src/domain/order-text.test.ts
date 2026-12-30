@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { almost, parseOrder, readSegment, segments, type Entry } from "./order-text";
+import { almost, customerInText, parseOrder, readSegment, replyText, segments, type Entry } from "./order-text";
 
 const e = (key: string, name: string, extra: Partial<Entry> = {}): Entry => ({ key, productId: key, name, units: [], ...extra });
 const catalog = [e("riz5", "Riz parfumé 5 kg"), e("riz25", "Riz brisé 25 kg"), e("huile", "Huile Dinor 1 L", { units: ["carton"], sku: "HD1" }), e("sucre", "Sucre en poudre", { unit: "kg" }),
@@ -36,5 +36,15 @@ describe("import de commande par texte", () => {
     expect(parseOrder("2 le petit riz", catalog, nicks).lines[0]).toMatchObject({ status: "sure", key: "riz5", qty: 2, note: "Surnom retenu" });
     expect(parseOrder("petits riz", catalog, nicks).lines[0]!.key).toBe("riz5");
     expect(parseOrder("2 bissap", catalog, nicks).lines[0]!.status).toBe("missing");
+  });
+  it("numéro de téléphone : retrouve le client, n'est pas un article ; un code-barres reste lu", () => {
+    const clients = [{ $id: "awa", phone: "77 123 45 67" }, { $id: "ba", phone: "+221700000000" }];
+    for (const t of ["2 savons\n+221 77 123 45 67", "771234567\n2 savons", "2 savons 77.123.45.67"]) { expect(read(t).lines.map((l) => l.key)).toEqual(["savon"]); expect(customerInText(t, clients)?.$id).toBe("awa"); }
+    expect(customerInText("2 savons", clients)).toBeUndefined();
+    expect(parseOrder("6001234567890", [e("x", "X", { barcode: "6001234567890" })]).lines[0]!.key).toBe("x");
+  });
+  it("réponse à copier : total indicatif, stock à confirmer, indisponibles", () => {
+    const text = replyText("Chez Awa", [{ name: "Savon", qty: "3", unit: "", amount: 900 }, { name: "Huile", qty: "1", unit: "Carton", amount: 18000 }], ["2 bananes"], ["Riz"], (n) => `${n} F`);
+    expect(text).toBe("Bonjour, voici votre commande :\n- 3 × Savon : 900 F\n- 1 carton de Huile : 18000 F\nTotal indicatif : 18900 F\nQuantité à confirmer (stock) : Riz\nNon disponible ou à préciser : 2 bananes\nMerci. Chez Awa");
   });
 });

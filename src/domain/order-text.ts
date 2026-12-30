@@ -26,10 +26,32 @@ export function almost(a: string, b: string): boolean {
   return a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
 }
 
+/** Numéros de téléphone écrits dans le message : ils servent à retrouver le client, jamais à compter des articles. */
+const PHONE = /(?:\+\d{2,3}[\s.-]?)?\b\d{2}[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}\b|(?:\+\d{2,3}[\s.-]?)?\b(?:\d{2}[\s.-]){4}\d{2}\b|\+\d{8,14}\b/g;
+export const phonesIn = (text: string): string[] => (text.match(PHONE) ?? []).map((n) => n.replace(/\D/g, ""));
+/** Client dont le numéro figure dans le message ; aucun choix s'il y en a plusieurs. */
+export function customerInText<C extends { $id: string; phone?: string }>(text: string, customers: C[]): C | undefined {
+  const tails = new Set(phonesIn(text).map((n) => n.slice(-9)));
+  const hits = customers.filter((c) => { const d = String(c.phone ?? "").replace(/\D/g, ""); return d.length >= 8 && tails.has(d.slice(-9)); });
+  return hits.length === 1 ? hits[0] : undefined;
+}
+
+export type ReplyItem = { name: string; qty: string; unit: string; amount: number };
+/** Réponse à copier et envoyer soi-même : montants du catalogue, donnés à titre indicatif. */
+export function replyText(shop: string, items: ReplyItem[], missing: string[], short: string[], money: (n: number) => string): string {
+  const out = ["Bonjour, voici votre commande :"];
+  for (const i of items) out.push(`- ${i.qty} ${i.unit ? `${i.unit.toLowerCase()} de ` : "× "}${i.name} : ${money(i.amount)}`);
+  if (items.length) out.push(`Total indicatif : ${money(items.reduce((a, i) => a + i.amount, 0))}`); else out.push("(aucun article confirmé)");
+  if (short.length) out.push(`Quantité à confirmer (stock) : ${short.join(", ")}`);
+  if (missing.length) out.push(`Non disponible ou à préciser : ${missing.join(", ")}`);
+  out.push(shop ? `Merci. ${shop}` : "Merci.");
+  return out.join("\n");
+}
+
 /** Découpe le message : lignes, points-virgules, « + », puis virgules et « et » (jamais dans « 1,5 kg » ; « et » seulement devant une quantité). */
 export function segments(text: string): string[] {
   const numberWord = Object.keys(NUMBERS).join("|");
-  return text.slice(0, 5000).split(/[\n\r;+]+|,(?!\d)|(?<!\d),|\s+et\s+(?=(?:\d|(?:${numberWord})\b))/i)
+  return text.slice(0, 5000).replace(PHONE, " ").split(/[\n\r;+]+|,(?!\d)|(?<!\d),|\s+et\s+(?=(?:\d|(?:${numberWord})\b))/i)
     .map((s) => s.replace(/^\s*(?:[-•*–]|\d{1,2}[.)](?=\s))\s*/, "").trim()).filter(Boolean).slice(0, 80);
 }
 
