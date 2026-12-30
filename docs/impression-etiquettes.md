@@ -1,6 +1,6 @@
 # « Impression d'étiquettes » (plan validé, non commencé)
 
-À faire après le lot 5 du nouveau design.
+À faire après le lot 5 du nouveau design, en premier (choix du propriétaire) : avant la Gestion Tarifaire et la Démarque et pertes.
 
 ## Placement
 Menu « Étiquettes », famille « Articles et stock ». Proposé dans toutes les formules (à confirmer).
