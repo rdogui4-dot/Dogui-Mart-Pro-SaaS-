@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PackageX } from "lucide-react";
-import { ModuleHeader, Segmented } from "@/components/kit";
+import { ModuleHeader } from "@/components/kit";
+import { TabMenu } from "@/components/TabMenu";
+import { Report } from "./pertes-rapport";
 import { useSubscription } from "./subscription-core";
 import { planAllows } from "@/domain/features";
 import { Expiry, type Spoiled } from "./pertes-peremption";
@@ -27,7 +29,7 @@ export function PertesPage() {
   const products = useQuery({ queryKey: ["products-all", s.shopId], queryFn: () => listAll<Product>("products", s) });
   const variants = useQuery({ queryKey: ["variants-all-b", s.shopId], queryFn: () => listAll<VariantRow>("article_variants", s) });
   const [key, setKey] = useState(""); const [lotId, setLotId] = useState(""); const [qty, setQty] = useState(""); const [motif, setMotif] = useState(""); const [note, setNote] = useState(""); const [msg, setMsg] = useState("");
-  const request = useRef(rid()); const [tab, setTab] = useState<"pertes" | "peremption" | "abimes">("pertes"); const [photo, setPhoto] = useState<File | null>(null); const photoInput = useRef<HTMLInputElement>(null);
+  const request = useRef(rid()); const [tab, setTab] = useState<"pertes" | "peremption" | "abimes" | "rapport">("pertes"); const [photo, setPhoto] = useState<File | null>(null); const photoInput = useRef<HTMLInputElement>(null);
   const lotsPlan = planAllows(useSubscription().data?.entitlement.plan.id, "lots");
   const spoil = (x: Spoiled) => { setKey(x.variantId || x.productId); setLotId(x.lotId); setQty(String(x.qty).replace(".", ",")); setMotif("perime"); setMsg(""); setTab("pertes"); };
   const choices = (products.data ?? []).filter((p) => !p.archived && !(p.kind === "bundle" && p.bundleMode !== "kit") && trackingOf(p) !== "serial").flatMap((p) => (p.hasVariants
@@ -47,8 +49,10 @@ export function PertesPage() {
     <div className="flex flex-col gap-4">
       <ModuleHeader icon={PackageX} title="Pertes" subtitle="Casse, périmés, avaries, dons" />
       {msg && <p className="text-sm text-ok" role="status">{msg}</p>}
-      {losses.data?.canValidate && <Segmented label="Vue des pertes" value={tab} onChange={(v) => { setTab(v); setMsg(""); }} options={lotsPlan ? [["pertes", "Pertes"], ["abimes", "Abîmés"], ["peremption", "Péremption"]] : [["pertes", "Pertes"], ["abimes", "Abîmés"]]} />}
-      {tab === "peremption" ? <Expiry onSpoiled={spoil} onDone={setMsg} /> : tab === "abimes" ? <Damaged choices={choices.filter((c) => !c.lot)} onDone={setMsg} onLoss={(c, n) => { setKey(c); setLotId(""); setQty(String(n).replace(".", ",")); setMotif("avarie"); setMsg(""); setTab("pertes"); }} /> : <>
+      {losses.data?.canValidate && <TabMenu><nav aria-label="Vue des pertes" className="flex rounded-xl border border-line bg-subtle p-1 gap-1">
+        {([["pertes", "Pertes"], ["abimes", "Abîmés"], ...(lotsPlan ? [["peremption", "Péremption"] as const] : []), ["rapport", "Rapport"]] as const).map(([k, l]) => <button key={k} type="button" aria-current={tab === k ? "true" : undefined} onClick={() => { setTab(k); setMsg(""); }} className={`flex-1 min-h-10 rounded-lg px-3 text-sm font-semibold ${tab === k ? "bg-surface shadow-sm" : "text-muted"}`}>{l}</button>)}
+      </nav></TabMenu>}
+      {tab === "rapport" ? <Report /> : tab === "peremption" ? <Expiry onSpoiled={spoil} onDone={setMsg} /> : tab === "abimes" ? <Damaged choices={choices.filter((c) => !c.lot)} onDone={setMsg} onLoss={(c, n) => { setKey(c); setLotId(""); setQty(String(n).replace(".", ",")); setMotif("avarie"); setMsg(""); setTab("pertes"); }} /> : <>
       {losses.isError ? <p className="text-sm text-bad" role="alert">{(losses.error as Error).message}</p> : (
         <form className="card flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); setMsg(""); declare.mutate(); }}>
           <h2 className="font-semibold">Déclarer une perte</h2>

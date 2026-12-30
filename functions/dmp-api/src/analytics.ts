@@ -1,4 +1,5 @@
 import { DEFAULT_TIMEZONE, isTimezone } from "../../../src/domain/promotions";
+import { cancelledLossMoves } from "./losses";
 import { addDays, boundsOf, daysIn, monthStart, resolvePeriod, todayIn, type Period } from "../../../src/domain/overview";
 import * as A from "../../../src/domain/analytics";
 import { clientsReport, lastMonths, monthly, projectRevenue } from "../../../src/domain/analytics-kit";
@@ -44,7 +45,7 @@ async function world(store: Store, ctx: Ctx, b: Params, needMoves: boolean, feat
   const staff = (await store.scan("staff", { tenantId: ctx.tenantId }, { maxRows: 500 })).rows; const names = new Map<string, string>(staff.map((x) => [String(x.userId), String(x.name)]));
   try { for (const o of await store.listOwners(ctx.tenantId)) names.set(o.userId, o.name || "Propriétaire"); } catch { /* annuaire indisponible : identifiants affichés */ }
   const sellerName = (id: string) => names.get(id) ?? (id ? `Vendeur ${id.slice(0, 6)}` : "Vendeur non renseigné");
-  const sales: A.RawSale[] = [], prevSales: A.RawSale[] = []; const products = new Map<string, Row>(); const perShop: { shop: Row; snap: Awaited<ReturnType<typeof stockSnapshot>>; moves: Row[]; lots: Row[]; orders: Row[]; movesTrunc: boolean }[] = []; let truncated = false; const rowsRead = { sales: 0, moves: 0 };
+  const sales: A.RawSale[] = [], prevSales: A.RawSale[] = []; const products = new Map<string, Row>(); const perShop: { shop: Row; snap: Awaited<ReturnType<typeof stockSnapshot>>; moves: Row[]; voided: Set<string>; lots: Row[]; orders: Row[]; movesTrunc: boolean }[] = []; let truncated = false; const rowsRead = { sales: 0, moves: 0 };
   const toSale = (r: Row): A.RawSale => ({ id: r.$id, number: String(r.number ?? ""), shopId: String(r.shopId), cashierId: String(r.cashierId ?? ""), soldAt: iso(r.soldAt), status: String(r.status), total: Number(r.total), vat: Number(r.vat ?? 0), customerId: r.customerId ? String(r.customerId) : undefined, payments: parse(r.payments, []), lines: parse(r.lines, []) });
   const suppliers = new Map<string, string>();
   for (const shop of target) {
@@ -63,7 +64,7 @@ async function world(store: Store, ctx: Ctx, b: Params, needMoves: boolean, feat
     truncated ||= cur.truncated || pv.truncated || mv.truncated; rowsRead.sales += cur.rows.length + pv.rows.length; rowsRead.moves += mv.rows.length;
     let curRows = cur.rows; if (open) curRows = [...cur.rows, ...(await store.scan("sales", { ...where, status: "posted" }, { range: { field: "soldAt", from: bnd.gte, to: bnd.lt }, maxRows: MAX_SALES })).rows];
     sales.push(...curRows.map(toSale)); prevSales.push(...pv.rows.map(toSale));
-    perShop.push({ shop, snap: snap as never, moves: mv.rows, lots: lots.rows, orders: orders.rows, movesTrunc: mv.truncated || (snap as { partial?: boolean }).partial === true });
+    perShop.push({ shop, snap: snap as never, voided: await cancelledLossMoves(store, ctx), moves: mv.rows, lots: lots.rows, orders: orders.rows, movesTrunc: mv.truncated || (snap as { partial?: boolean }).partial === true });
   }
   const cat = (id: string) => String(products.get(id)?.category ?? ""); const sup = (id: string) => String(products.get(id)?.supplierId ?? "");
   const c: A.Ctx = { tz, categoryOf: cat, supplierOf: sup };
@@ -169,7 +170,7 @@ function stocks(w: World) {
     for (const l of ps.lots) { if (!l.expiresAt) continue; const qty = byLot.get(String(l.$id)) ?? 0; if (qty <= 0) continue; const p = w.products.get(String(l.productId)); if (w.filters.categories.length && !w.filters.categories.includes(String(p?.category ?? "") || "Sans catégorie")) continue; if (w.filters.articles.length && !w.filters.articles.includes(String(l.productId))) continue;
       const days = Math.ceil((Date.parse(String(l.expiresAt)) - now) / DAY); const isExp = Date.parse(String(l.expiresAt)) < now; exp.push({ expired: isExp, productId: String(l.productId), name: String(p?.name ?? "Article"), lotNo: String(l.lotNo), expiresAt: iso(l.expiresAt), qty, value: Math.round(qty * (Number(l.unitCost) > 0 ? Number(l.unitCost) : Number(p?.cost ?? 0))), daysLeft: days, shop: String(ps.shop.name ?? ps.shop.$id) }); } }
   const from = boundsOf(w.period.from, w.period.to, w.tz); const gaps: { name: string; kind: string; qty: number; value: number; at: string; shop: string }[] = [];
-  for (const ps of w.perShop) for (const m of ps.moves) { const at = created(m); if (at < Date.parse(from.gte) || at >= Date.parse(from.lt)) continue; const kind = String(m.kind); const isInv = kind === "adjust" && String(m.refId ?? "").startsWith("inventaire"); const isLoss = kind === "loss"; const isOther = kind === "adjust" && !String(m.refId ?? "").startsWith("inventaire") && m.refId !== "stock-initial"; if (!isInv && !isLoss && !isOther) continue;
+  for (const ps of w.perShop) for (const m of ps.moves) { if (ps.voided.has(m.$id)) continue; const at = created(m); if (at < Date.parse(from.gte) || at >= Date.parse(from.lt)) continue; const kind = String(m.kind); const isInv = kind === "adjust" && String(m.refId ?? "").startsWith("inventaire"); const isLoss = kind === "loss"; const isOther = kind === "adjust" && !String(m.refId ?? "").startsWith("inventaire") && m.refId !== "stock-initial"; if (!isInv && !isLoss && !isOther) continue;
     const p = w.products.get(String(m.productId)); if (w.filters.articles.length && !w.filters.articles.includes(String(m.productId))) continue; const qty = fromScaled(kind === "adjust" ? Number(m.qty) : -Math.abs(Number(m.qty)), scaleOf(p)); const cost = Number(p?.cost ?? 0); gaps.push({ name: String(p?.name ?? "Article"), kind: isInv ? "inventaire" : isLoss ? "perte" : "ajustement", qty, value: cost > 0 ? Math.round(qty * cost) : 0, at: iso(m.$createdAt), shop: String(ps.shop.name ?? ps.shop.$id) }); }
   const sum = (k: string) => gaps.filter((g) => g.kind === k);
   const filteredByState = (r: Prod[]) => r;

@@ -14,6 +14,11 @@ export const LOSS_RIGHT = "loss";
 const key = (prefix: string, v: string) => `${prefix}${createHash("sha1").update(v).digest("hex").slice(0, 30)}`;
 /** Coût figé d'une perte validée (pour ICompta), ou `null` pour les pertes d'une autre origine. */
 export const lossCost = (row: Row | null, ctx: Ctx): { unitCost: number; cancelled?: boolean } | null => (row && row.tenantId === ctx.tenantId && row.action === "loss.cost" ? json(row.detail, null) : null);
+/** Mouvements de perte annulés par écriture inverse : les totaux de pertes ne les comptent plus. */
+export async function cancelledLossMoves(store: Store, ctx: Ctx): Promise<Set<string>> {
+  const rows = (await store.scan("stock_moves", { tenantId: ctx.tenantId, kind: "adjust" }, { maxRows: 200_000 })).rows;
+  return new Set(rows.flatMap((m) => { const ref = String(m.refId ?? ""); if (!ref.startsWith("annulation-perte:")) return []; const id = ref.slice("annulation-perte:".length); return [key("ls", id), m.$id]; }));
+}
 export const lossCostId = (moveId: string) => key("lc", moveId);
 const thresholdId = (ctx: Ctx) => key("lt", `${ctx.tenantId}|${ctx.shopId}`);
 const scope = (ctx: Ctx) => ({ tenantId: ctx.tenantId, shopId: ctx.shopId });

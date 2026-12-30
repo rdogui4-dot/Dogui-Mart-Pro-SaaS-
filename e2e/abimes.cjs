@@ -10,7 +10,7 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
   const noOverflow = async () => need(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "débordement");
   const pick = async (label) => { const opt = page.locator("option", { hasText: "Riz parfumé" }); await opt.first().waitFor({ state: "attached" }); await page.getByRole("combobox", { name: label }).selectOption(await opt.first().getAttribute("value")); };
   await step("mettre deux sacs abîmés en vente et imprimer l'étiquette", async () => {
-    await page.goto(h.url("pertes")); await page.getByRole("button", { name: "Abîmés" }).click(); await pick("Article abîmé");
+    await page.goto(h.url("pertes")); await page.getByRole("combobox", { name: "Section" }).click(); await page.getByRole("button", { name: "Abîmés" }).click(); await pick("Article abîmé");
     await page.getByLabel("Exemplaires abîmés").fill("2"); await page.getByLabel("Prix réduit (FCFA)").fill("1500"); await page.getByRole("button", { name: "Mettre en vente" }).click();
     await page.getByText("Riz parfumé 5 kg × 2").waitFor(); await noOverflow(); await page.screenshot({ path: path.join(OUT, "abimes.png"), fullPage: true });
     const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Étiquette" }).click()]); need(file.suggestedFilename().endsWith(".pdf"), "pdf");

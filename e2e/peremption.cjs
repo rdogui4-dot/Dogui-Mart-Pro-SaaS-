@@ -11,7 +11,7 @@ const day = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
   await call("lot.receive", { productId: id, lotNo: "A1", qty: 4, expiresAt: day(5) }, shop);
   const noOverflow = async () => need(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "débordement");
   await step("péremption : démarque conseillée, appliquée après confirmation", async () => {
-    await page.goto(h.url("pertes")); await page.getByRole("button", { name: "Péremption" }).click(); await page.getByText("conseillée : 50 %", { exact: false }).waitFor(); await noOverflow();
+    await page.goto(h.url("pertes")); await page.getByRole("combobox", { name: "Section" }).click(); await page.getByRole("button", { name: "Péremption" }).click(); await page.getByText("conseillée : 50 %", { exact: false }).waitFor(); await noOverflow();
     await page.getByRole("button", { name: "Appliquer" }).click(); await page.getByText("Démarque en cours : −50 %").waitFor();
     await page.screenshot({ path: path.join(OUT, "peremption.png"), fullPage: true });
   });
@@ -23,7 +23,7 @@ const day = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
     need(r.body.ok, JSON.stringify(r.body));
   });
   await step("retirer la démarque", async () => {
-    await page.goto(h.url("pertes")); await page.getByRole("button", { name: "Péremption" }).click(); await page.getByRole("button", { name: "Retirer" }).click(); await page.getByText("démarque retirée", { exact: false }).waitFor();
+    await page.goto(h.url("pertes")); await page.getByRole("combobox", { name: "Section" }).click(); await page.getByRole("button", { name: "Péremption" }).click(); await page.getByRole("button", { name: "Retirer" }).click(); await page.getByText("démarque retirée", { exact: false }).waitFor();
     need((await call("markdown.till", {}, shop)).body.data.items.length === 0, "till vide");
   });
   await h.close();
