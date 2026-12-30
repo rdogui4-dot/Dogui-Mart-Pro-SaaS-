@@ -1,0 +1,26 @@
+# Gestion Tarifaire — audit et plan (à valider, aucun code écrit)
+
+Demande : `docs/gestion-tarifaire.md`.
+
+## Ce qui existe
+- Réception : le coût est recalculé (coût moyen ou méthode de la boutique, frais compris) et chaque réception garde coût avant / après (`article_cost_events`). C'est la base des alertes.
+- Historique des prix (`price_history`) : ancien et nouveau prix et coût, auteur. Sans motif ; écrit seulement en formule Business ou Pro pour les articles.
+- Marge minimale de boutique (`minMarginPct`).
+- Deux mécanismes de prix réduit : règles de prix (promotion, catégorie de client, quantité) et module Promotions.
+- Coût des bundles recalculé par le serveur.
+
+## Constats
+1. **Défaut existant, reproduit sur le serveur d'essai :** une vente hors ligne est recalculée au prix du jour de la synchronisation. Hausse 1000 → 1200 : la vente payée 1000 est refusée (« Montant insuffisant »). Baisse 1000 → 800 : la vente payée 1000 est enregistrée à 800.
+2. **Droits :** modifier un prix de vente (article, variante) demande seulement l'accès au module Stock ; un magasinier peut le faire. L'archivage et les promotions exigent un gérant.
+3. Aucun prix programmé ni délégation aux prix.
+
+## Plan
+| Lot | Contenu |
+|---|---|
+| 0 (correctif) | Vente hors ligne au prix en vigueur au moment de la vente ; historique des prix écrit dans toutes les formules. Limite : la date vient du téléphone (45 jours au plus) ; un écart sera signalé |
+| 1 | Chemin unique de changement de prix avec motif ; droits propriétaire, gérant, délégué ; écran « À revoir » (appliquer, modifier, ignorer, reporter) |
+| 2 | Écrans Tarifs (modification groupée avec aperçu), Historique avec retour, Règles |
+| 3 | Prix programmés, alertes promotions / bundles / variantes, étiquettes à réimprimer |
+| 4 | Signalements comptables et rapports |
+
+Nouvelles colonnes ou tables (motif, décisions, réglages, délégation) : procédure de mise à jour du schéma Appwrite à vérifier avant publication.
