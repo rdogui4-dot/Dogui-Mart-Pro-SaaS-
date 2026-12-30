@@ -112,6 +112,8 @@ aside[aria-label="Espaces"] :focus-visible { outline-color: #ffffff; } /* anneau
 .d3-flip-inner > * { grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .d3-flip-back { transform: rotateY(180deg); }
 .d3-flip[data-flipped="true"] .d3-flip-inner { transform: rotateY(180deg); }
+/* Téléphone : le verso caché ne doit pas imposer sa hauteur à la carte (cartes en deux colonnes). */
+@media (max-width: 639px) { .d3-flip:not([data-flipped="true"]) .d3-flip-back { height: 0; min-height: 0; overflow: hidden; padding-block: 0; border-width: 0; } }
 [data-fx3d="flat"] .d3-flip-inner { transform: none !important; transition: none; }
 [data-fx3d="flat"] .d3-flip-inner > * { backface-visibility: visible; transform: none; }
 [data-fx3d="flat"] .d3-flip[data-flipped="true"] .d3-flip-front, [data-fx3d="flat"] .d3-flip:not([data-flipped="true"]) .d3-flip-back { visibility: hidden; }
