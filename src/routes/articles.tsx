@@ -357,7 +357,7 @@ function ArticleForm({ initial, qty, pro, onClose, onSaved, onCreated }: { onCre
     price: initial ? String(initial.price) : "", cost: initial?.cost ? String(initial.cost) : "", unit: initial?.unit ?? "piece", minStock: String(initial?.minStock ?? 5), supplierId: initial?.supplierId ?? "", qty: "", qtyScale: String(initial?.qtyScale ?? 0), tracking: trackingOf(initial) as string,
   });
   const [photo, setPhoto] = useState<File | null>(null); const [removePhoto, setRemovePhoto] = useState(false); const [preview, setPreview] = useState<string | null>(null);
-  const [scan, setScan] = useState(false); const [reason, setReason] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [done, setDone] = useState("");
+  const [scan, setScan] = useState(false); const [reason, setReason] = useState(""); const [dropOk, setDropOk] = useState(false); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [done, setDone] = useState("");
   const suppliers = useQuery({ queryKey: ["suppliers-pick", s.shopId], enabled: can(s, "purchases"), queryFn: () => list<Supplier>("suppliers", s, [], 200) });
   const cats = useProductsAll(); const categories = [...new Set((cats.data ?? []).map((p) => p.category).filter((c): c is string => !!c))];
   useEffect(() => { if (!photo) { setPreview(null); return; } const u = URL.createObjectURL(photo); setPreview(u); return () => URL.revokeObjectURL(u); }, [photo]);
@@ -366,7 +366,8 @@ function ArticleForm({ initial, qty, pro, onClose, onSaved, onCreated }: { onCre
   const numeric = (v: string) => v === "" || /^\d+$/.test(v.replace(/\s/g, ""));
   const decimal = (v: string) => v === "" || (/^\d+([.,]\d{1,3})?$/.test(v.trim()) && (v.split(/[.,]/)[1] ?? "").length <= Number(f.qtyScale));
   const repriced = edit && f.price !== "" && price !== initial!.price; // changement de prix : motif demandé
-  const valid = (!repriced || reason.trim()) && f.name.trim() && f.price !== "" && numeric(f.price) && numeric(f.cost) && numeric(f.minStock) && (edit || decimal(f.qty));
+  const dropsSerial = edit && trackingOf(initial) === "serial" && f.tracking === ""; // retrait du suivi par série : à confirmer
+  const valid = (!dropsSerial || dropOk) && (!repriced || reason.trim()) && f.name.trim() && f.price !== "" && numeric(f.price) && numeric(f.cost) && numeric(f.minStock) && (edit || decimal(f.qty));
   const existingPhoto = useArticleImage(initial?.imageFileId, 400);
 
   async function submit(e: React.FormEvent) {
@@ -417,7 +418,8 @@ function ArticleForm({ initial, qty, pro, onClose, onSaved, onCreated }: { onCre
         </div>
         {pro && lbl("Précision des quantités", <select className="input" value={f.qtyScale} onChange={set("qtyScale")}>{SCALES.map((x) => <option key={x} value={x}>{scaleLabel(x)}</option>)}</select>)}
         {pro && <p className="text-xs text-muted -mt-2">Pour vendre au kilo ou au litre. Modifiable seulement tant que l'article n'a aucun mouvement de stock.</p>}
-        {pro && lbl("Suivi du stock", <select className="input" value={f.tracking} onChange={set("tracking")}>{TRACKING_MODES.filter((x) => x.id !== "serial" || initial?.tracking === "serial").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>)}
+        {(pro || trackingOf(initial) === "serial") && lbl("Suivi du stock", <select className="input" value={f.tracking} onChange={set("tracking")}>{TRACKING_MODES.filter((x) => x.id !== "serial" || initial?.tracking === "serial").map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>)}
+        {dropsSerial && <label className="flex items-start gap-3 text-sm card"><input type="checkbox" className="size-5 shrink-0 mt-0.5" checked={dropOk} onChange={(e) => setDropOk(e.target.checked)} /><span>Je retire le suivi par numéro de série : le stock et l'historique sont conservés, l'article pourra se vendre en pack.</span></label>}
         {pro && <p className="text-xs text-muted -mt-2">Par lot : péremption et prélèvement du plus ancien d'abord. Modifiable seulement tant que l'article n'a aucun mouvement de stock.</p>}
         {f.tracking && !edit ? <p className="text-sm text-muted">Le stock d'un article suivi s'ajoute après création, par une entrée de lot.</p> : edit ? <p className="text-sm text-muted">Stock actuel : <b>{formatQty(qty)}</b>. Pour le corriger, utilisez « Compter le stock » sur la fiche (mouvement d'inventaire tracé).</p> : lbl("Quantité en stock (initiale)", <input className="input" inputMode="decimal" value={f.qty} onChange={set("qty")} />)}
         {can(s, "purchases") && lbl("Fournisseur principal (facultatif)", <select className="input" value={f.supplierId} onChange={set("supplierId")}><option value="">Aucun</option>{(suppliers.data ?? []).map((x) => <option key={x.$id} value={x.$id}>{x.name}</option>)}</select>)}

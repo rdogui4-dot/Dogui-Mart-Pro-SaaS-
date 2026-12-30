@@ -1,4 +1,5 @@
 import { UNITS } from "../../../src/domain/articles";
+import { trackingOf } from "../../../src/domain/tracking";
 import { scaleOf, unitRowId, validFactor } from "../../../src/domain/quantity";
 import { needFeature } from "./articles";
 import { refuseBundle } from "./bundles";
@@ -16,6 +17,7 @@ export async function saveUnits(store: Store, ctx: Ctx, b: { productId: string; 
   if (!Array.isArray(b.units) || b.units.length > MAX_UNITS) throw new HttpError(400, `${MAX_UNITS} conditionnements au maximum`);
   refuseBundle(p, "il ne peut pas avoir de conditionnements.");
   const base = String(p.unit || "piece"), scale = scaleOf(p);
+  if (b.units.length && trackingOf(p) === "serial") throw new HttpError(409, "Cet article est suivi par numéro de série : il se vend à l'unité. Retirez d'abord le suivi (Modifier → Suivi du stock → Aucun suivi).");
   const next = new Map<string, number>();
   for (const u of b.units) {
     if (!UNITS.some((x) => x.id === u.unit)) throw new HttpError(400, "Unité inconnue");
