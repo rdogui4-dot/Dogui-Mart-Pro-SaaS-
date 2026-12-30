@@ -11,7 +11,7 @@ import { SubscriptionBanner, useSubscription } from "@/routes/subscription-core"
 import { SyncBanner } from "@/routes/sync-local";
 import { BackupBanner } from "@/routes/backup-local";
 import { identity } from "@/lib/identity";
-import { LogoMark, MarkInline, Wordmark } from "./Logo";
+import { LogoMark, RailBrand } from "./Logo";
 import { useMasterModal } from "@/lib/master-modal";
 import { ShopArt } from "./ShopArt";
 import { MasterModalCtx, type MasterTab } from "@/lib/master-modal";
@@ -58,7 +58,7 @@ function LayoutInner() {
   return (
     <div className="h-full flex flex-col md:flex-row pt-[env(safe-area-inset-top)]">
       {wide && <aside aria-label="Espaces" className={`d3-rail-w dmp-rail flex flex-col shrink-0 bg-nav text-nav-text overflow-y-auto overflow-x-hidden ${collapsed ? "w-[4.5rem]" : "w-72"}`}>
-        <Link to="/accueil" className={`flex items-center gap-2.5 py-3.5 text-white ${collapsed ? "justify-center px-2" : "px-4"}`}><MarkInline size={collapsed ? 28 : 30} />{!collapsed && <Wordmark size={17} />}<span className="sr-only">Accueil</span></Link>
+        <Link to="/accueil" className={`flex items-center py-3 text-white ${collapsed ? "justify-center px-2" : "px-3"}`}><RailBrand collapsed={collapsed} /><span className="sr-only">Accueil</span></Link>
         {!collapsed && <ShopCard name={shopName} online={online} pending={pending} />}
         <nav key={collapsed ? "rail" : "full"} aria-label="Navigation principale" className={`d3-unfold-x flex flex-col gap-1 ${collapsed ? "items-center p-2" : "p-3 min-w-[18rem]"}`}>
           {!collapsed && <p className="dmp-nav-label" aria-hidden="true">Menu</p>}

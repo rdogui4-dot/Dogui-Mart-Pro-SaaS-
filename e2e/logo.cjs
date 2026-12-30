@@ -9,8 +9,8 @@ const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); 
   for (const theme of ["light", "dark"]) for (const [w, hh] of [[390, 800], [1280, 800]]) await step(`accueil ${theme} ${w} px : logo et bouton MASTER (images chargées)`, async () => {
     await page.setViewportSize({ width: w, height: hh }); await page.goto(h.url("accueil")); await page.evaluate((t) => { localStorage.setItem("dmp-theme", t); }, theme); await page.reload(); await page.waitForSelector("text=Accueil", { timeout: 15000 }); await page.waitForTimeout(1200);
     const b = await broken(); if (b.length) throw new Error("images cassées : " + b.join(", "));
-    if (!(await page.locator('img[src$="icon.svg"]').count())) throw new Error("symbole absent");
-    if (w >= 768 && !(await page.getByText("MART PRO", { exact: true }).count())) throw new Error("mot-symbole absent");
+    if (!(await page.locator('img[src$="icon.svg"], img[src*="brand/"]').count())) throw new Error("logo absent");
+    if (w >= 768 && !(await page.locator('img[src$="logo-horizontal-fond-vert.svg"]').count())) throw new Error("logo horizontal absent de la barre latérale");
     await page.screenshot({ path: path.join(OUT, `logo-accueil-${theme}-${w}.png`) });
     await page.getByRole(w >= 768 ? "link" : "button", { name: "MASTER DOGUI", exact: true }).first().click(); await page.waitForURL(/\/master/, { timeout: 8000 }); await page.waitForTimeout(900); await page.screenshot({ path: path.join(OUT, `logo-master-${theme}-${w}.png`) });
   });

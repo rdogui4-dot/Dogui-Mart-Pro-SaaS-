@@ -22,7 +22,7 @@ a{color:var(--accent-text)}:focus-visible{outline:2px solid var(--accent);outlin
 header.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
 header.top .wrap{display:flex;align-items:center;gap:1rem;min-height:3.5rem}
 .brand{display:flex;align-items:center;gap:.6rem;font-weight:700;color:var(--main);text-decoration:none}
-.brand img{width:32px;height:32px;border-radius:8px}
+.brand img{height:40px;width:auto}
 nav.links{margin-left:auto;display:flex;gap:1rem;align-items:center;font-size:.95rem}
 nav.links a.anchor{color:var(--soft);text-decoration:none;display:none}
 @media(min-width:960px){nav.links a.anchor{display:inline}} /* 6 liens + 2 boutons ne tiennent pas en dessous */
@@ -81,7 +81,7 @@ footer{border-top:1px solid var(--line);padding:1.5rem 0 2.5rem;color:var(--mute
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="brand" href="./" aria-label="Dogui Mart Pro"><img src="../icon.svg" alt="" width="32" height="32"><span><b>DOGUI</b> <span style="font-weight:300">MART PRO</span></span></a>
+  <a class="brand" href="./" aria-label="Dogui Mart Pro"><img src="../brand/logo-horizontal.svg" alt="Dogui Mart Pro" width="174" height="40"></a>
   <nav class="links" aria-label="Sections">
     <a class="anchor" href="./">Accueil</a><a class="anchor" href="#fonctions">Fonctionnalités</a><a class="anchor" href="#offres">Tarifs</a><a class="anchor" href="#windows">Windows</a><a class="anchor" href="#master">MASTER DOGUI</a><a class="anchor" href="#contact">Contact</a>
     <a class="btn ghost" href="../">Se connecter</a><a class="btn" href="../?inscription=1">S'inscrire</a>
