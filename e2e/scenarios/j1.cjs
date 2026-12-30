@@ -29,13 +29,12 @@ const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); 
     await page.getByRole("button", { name: "Enregistrer" }).click(); await page.waitForTimeout(1500);
     if (!(await txt()).includes("Lot L1")) throw new Error("lot non listé: " + (await txt()).slice(0, 300));
   });
-  await step("articles: article par série → ajout de numéros", async () => {
+  await step("articles: « Par numéro de série » n'est plus proposé à la création ; les articles déjà suivis par série restent gérés", async () => {
     await goto("articles"); await page.getByText("Ajouter un article").click();
-    await page.getByLabel("Désignation *").fill("Téléphone X"); await page.getByLabel("Prix de vente (FCFA) *").fill("50000"); await page.getByLabel("Prix d'achat (FCFA)").fill("40000");
-    await page.getByLabel("Suivi du stock").selectOption("serial"); await page.getByRole("button", { name: "Créer l'article" }).click(); await page.waitForTimeout(2000);
-    if (!(await txt()).includes("Numéros de série · Téléphone X")) throw new Error("écran séries non ouvert");
-    await page.getByRole("button", { name: /Ajouter des numéros/ }).click(); await page.getByPlaceholder(/Un numéro par ligne/).fill("SN001\nSN002\nSN003"); await page.getByRole("button", { name: "Enregistrer" }).click(); await page.waitForTimeout(1500);
-    if (!(await txt()).includes("SN002")) throw new Error("numéros non listés");
+    const options = await page.getByLabel("Suivi du stock").locator("option").allInnerTexts(); if (options.some((x) => /série/i.test(x)) || !options.some((x) => /lot/i.test(x))) throw new Error("options : " + options.join(" | "));
+    await page.keyboard.press("Escape");
+    const a = await h.call("article.save", { data: { name: "Téléphone X", price: 50000, cost: 40000, tracking: "serial" } }, h.shop); const id = a.body?.data?.id; if (!id) throw new Error("article série non créé : " + JSON.stringify(a.body));
+    await h.call("serial.add", { productId: id, serials: "SN001 SN002 SN003" }, h.shop);
   });
   await step("bundles: création avec composants simple + lot + série", async () => {
     await goto("bundles"); await page.getByRole("button", { name: "Créer un Bundle" }).click(); const addArt = async (q) => { await page.getByRole("button", { name: /Ajouter un article/ }).click(); await page.getByLabel("Rechercher un article à ajouter").fill(q); await page.getByRole("dialog", { name: "Ajouter un article" }).getByRole("button", { name: new RegExp(q) }).first().click(); await page.waitForTimeout(250); };
