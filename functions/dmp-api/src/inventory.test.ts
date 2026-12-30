@@ -76,7 +76,8 @@ describe("comptage silencieux", () => {
   it("même entryKey rejoué = une seule saisie ; double appui accidentel ignoré ; ressaisie exige une confirmation", async () => {
     const id = await started(); const l = await lineOf(id, "Riz"); const key = rid(); await ok(call("stk", "count.entry", { id, lineId: l.id, qty: 90, entryKey: key })); expect((await ok(call("stk", "count.entry", { id, lineId: l.id, qty: 90, entryKey: key }))).duplicate).toBe(true);
     expect((await ok(enter(id, l.id, 90))).doubleTap).toBe(true); await err(enter(id, l.id, 91), 409, "DEJA_COMPTE"); await ok(enter(id, l.id, 91, { replace: true }));
-    const h = (await ok(call("ger", "count.history", { id }))).events.filter((e: any) => e.kind === "count"); expect(h).toHaveLength(2); expect(h[1].detail).toMatchObject({ qty: 91, previous: 90 });
+    const h = (await ok(call("ger", "count.history", { id }))).events.filter((e: any) => e.kind === "count"); expect(h).toHaveLength(2); // deux saisies de la même milliseconde n'ont pas d'ordre garanti : on cherche la ressaisie par son contenu
+    expect(h.map((e: any) => e.detail)).toContainEqual(expect.objectContaining({ qty: 91, previous: 90 }));
   });
   it("deux agents en désaccord : conflit signalé pour arbitrage", async () => {
     const id = await started({ agents: [U.stk!, U.stk2!] }); const l = await lineOf(id, "Riz"); await ok(enter(id, l.id, 90)); const r = await ok(enter(id, l.id, 92, { replace: true }, "stk2")); expect(r.conflict).toBe(true); expect((await lineOf(id, "Riz")).conflict).toBe(true);
