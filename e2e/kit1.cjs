@@ -1,10 +1,10 @@
-/** Lot K1 (kit 24 interfaces) : coque — barre latérale groupée par famille (18 modules), carte boutique, barre supérieure (état réseau, alertes réelles, profil), pleine largeur, mobile. Lancement : bash e2e/run.sh kit1 */
+/** Lot K1 (kit 24 interfaces) : coque — barre latérale groupée par famille (19 modules), carte boutique, barre supérieure (état réseau, alertes réelles, profil), pleine largeur, mobile. Lancement : bash e2e/run.sh kit1 */
 const path = require("path"), fs = require("fs");
 const { start } = require("./harness.cjs");
 const OUT = path.join(__dirname, "out"); fs.mkdirSync(OUT, { recursive: true });
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 3).join(" | ").slice(0, 400)); } };
 const GROUPS = ["Vendre", "Articles et stock", "Acheter et dépenser", "Piloter", "Comptabilité et finance", "Administration"];
-const LABELS = ["Tableau de bord", "MASTER DOGUI", "Caisse (Ventes)", "Clients (CRM)", "Promotions & Offres", "Articles & Catalogue", "Stocks & Inventaires", "Inventaires (Silent Count)", "Achats & Fournisseurs", "Dépenses", "Rapports & Analyses", "Finance (FinI)", "ICompta", "IProj-Invest", "Paramètres", "Équipe & Permissions", "Abonnement & Facturation", "Security Guardian"];
+const LABELS = ["Tableau de bord", "MASTER DOGUI", "Caisse (Ventes)", "Clients (CRM)", "Promotions & Offres", "Articles & Catalogue", "Stocks & Inventaires", "Inventaires (Silent Count)", "Étiquettes", "Achats & Fournisseurs", "Dépenses", "Rapports & Analyses", "Finance (FinI)", "ICompta", "IProj-Invest", "Paramètres", "Équipe & Permissions", "Abonnement & Facturation", "Security Guardian"];
 (async () => {
   const h = await start({ plan: "pro", expect: [] }); const { page } = h;
   const p1 = (await h.call("article.save", { data: { name: "Riz", price: 1000, cost: 600, minStock: 10 }, initialQty: 2 }, h.shop)).body.data.id;
@@ -16,7 +16,7 @@ const LABELS = ["Tableau de bord", "MASTER DOGUI", "Caisse (Ventes)", "Clients (
     await open("pos"); for (const g of GROUPS) if ((await nav().getByRole("button", { name: g, exact: true }).getAttribute("aria-expanded")) !== String(g === "Vendre")) throw new Error("état initial : " + g);
     if (await nav().getByRole("link", { name: "Paramètres" }).count()) throw new Error("famille repliée visible");
   });
-  await step("barre latérale : 18 modules aux noms du kit, rangés par famille", async () => {
+  await step("barre latérale : 19 modules aux noms du kit, rangés par famille", async () => {
     await open("pos"); for (const g of GROUPS) await unfold(g); const got = (await nav().locator("a, button:not([aria-expanded])").allInnerTexts()).map((t) => t.trim());
     if (JSON.stringify(got) !== JSON.stringify(LABELS)) throw new Error(got.join(" | "));
   });
