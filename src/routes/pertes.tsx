@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PackageX } from "lucide-react";
-import { ModuleHeader } from "@/components/kit";
+import { ModuleHeader, Segmented } from "@/components/kit";
+import { useSubscription } from "./subscription-core";
+import { planAllows } from "@/domain/features";
+import { Expiry, type Spoiled } from "./pertes-peremption";
 import { api } from "@/lib/api";
 import { listAll, type Product, type VariantRow } from "@/lib/data";
 import { useSession } from "@/lib/session";
@@ -21,7 +24,9 @@ export function PertesPage() {
   const products = useQuery({ queryKey: ["products-all", s.shopId], queryFn: () => listAll<Product>("products", s) });
   const variants = useQuery({ queryKey: ["variants-all-b", s.shopId], queryFn: () => listAll<VariantRow>("article_variants", s) });
   const [key, setKey] = useState(""); const [lotId, setLotId] = useState(""); const [qty, setQty] = useState(""); const [motif, setMotif] = useState(""); const [note, setNote] = useState(""); const [msg, setMsg] = useState("");
-  const request = useRef(rid());
+  const request = useRef(rid()); const [tab, setTab] = useState<"pertes" | "peremption">("pertes");
+  const lotsPlan = planAllows(useSubscription().data?.entitlement.plan.id, "lots");
+  const spoil = (x: Spoiled) => { setKey(x.variantId || x.productId); setLotId(x.lotId); setQty(String(x.qty).replace(".", ",")); setMotif("perime"); setMsg(""); setTab("pertes"); };
   const choices = (products.data ?? []).filter((p) => !p.archived && !(p.kind === "bundle" && p.bundleMode !== "kit") && trackingOf(p) !== "serial").flatMap((p) => (p.hasVariants
     ? (variants.data ?? []).filter((v) => v.productId === p.$id && !v.archived).map((v) => ({ key: v.$id, productId: p.$id, variantId: v.$id, lot: trackingOf(p) === "lot", name: `${p.name} — ${v.label}` }))
     : [{ key: p.$id, productId: p.$id, variantId: "", lot: trackingOf(p) === "lot", name: p.name }])).sort((a, b) => a.name.localeCompare(b.name, "fr"));
@@ -39,6 +44,8 @@ export function PertesPage() {
     <div className="flex flex-col gap-4">
       <ModuleHeader icon={PackageX} title="Pertes" subtitle="Casse, périmés, avaries, dons" />
       {msg && <p className="text-sm text-ok" role="status">{msg}</p>}
+      {lotsPlan && losses.data?.canValidate && <Segmented label="Vue des pertes" value={tab} onChange={(v) => { setTab(v); setMsg(""); }} options={[["pertes", "Pertes"], ["peremption", "Péremption"]]} />}
+      {tab === "peremption" ? <Expiry onSpoiled={spoil} onDone={setMsg} /> : <>
       {losses.isError ? <p className="text-sm text-bad" role="alert">{(losses.error as Error).message}</p> : (
         <form className="card flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); setMsg(""); declare.mutate(); }}>
           <h2 className="font-semibold">Déclarer une perte</h2>
@@ -60,6 +67,7 @@ export function PertesPage() {
         {past.map((i) => <Loss key={i.id} item={i} can={can} onDone={(t) => { setMsg(t); refresh(); }} />)}
       </section>
       {owner && losses.data && <OwnerRules threshold={losses.data.threshold ?? 0} onDone={(t) => { setMsg(t); refresh(); }} />}
+      </>}
     </div>
   );
 }

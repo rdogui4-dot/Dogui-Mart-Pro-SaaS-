@@ -15,6 +15,7 @@ import { Query } from "@/lib/appwrite";
 import { convertQty, formatQty, fromScaled, qtyFor, scaleOf, scaledInt } from "@/domain/quantity";
 import { unitLabel } from "@/domain/articles";
 import { planAllows } from "@/domain/features";
+import { markdownDiscount } from "@/domain/markdown";
 import { resolvePrice, ruleFromRow, categoryLabel } from "@/domain/pricing";
 import { useSubscription } from "./subscription-core";
 import { useStockLevels } from "@/lib/queries";
@@ -113,17 +114,22 @@ export function PosPage() {
   // Tarifs avancés (Pro) : mêmes règles et même moteur que le serveur, évalués à l'instant de la vente. Le serveur recalcule et fait foi.
   const tiered = planAllows(useSubscription().data?.entitlement.plan.id, "tieredPricing");
   const rulesQ = useQuery({ queryKey: ["rules-all", s.shopId], enabled: tiered, queryFn: () => list<RuleRow>("article_price_rules", s, [], 500), staleTime: 60_000 });
+  // Démarque de péremption : lots vendables des articles démarqués (gardés en cache pour la vente hors ligne).
+  const lotsOn = planAllows(useSubscription().data?.entitlement.plan.id, "lots");
+  const markdowns = useQuery({ queryKey: ["markdown-till", s.shopId], enabled: lotsOn, retry: 0, staleTime: 60_000, queryFn: () => api<{ items: { key: string; lots: { qty: number; pct: number }[] }[] }>(s, "markdown.till") });
   const pricedAt = (at: string) => cart.map((l) => {
     const rules = tiered ? (rulesQ.data ?? []).filter((r) => r.productId === l.productId && (r.variantId ?? "") === (l.variantId ?? "")).map((r) => ruleFromRow(r as never)) : [];
     const res = resolvePrice(rules, { basePrice: l.basePrice, unit: l.unit ?? "", factor: l.factor, qty: l.unit ? l.unitQty! : l.qty, baseQty: l.qty, customerCategory: customer?.category ?? "", at });
-    return { ...l, unitPrice: res.unitPrice, amount: res.amount, source: res.source, discountPct: manager || pro ? l.discountPct : 0 };
+    const md = markdowns.data?.items.find((x) => x.key === `${l.productId}|${l.variantId ?? ""}`);
+    const markdown = md ? markdownDiscount(res.amount, scaledInt(l.qty, l.scale), md.lots) : 0;
+    return { ...l, unitPrice: res.unitPrice, amount: res.amount - markdown, markdown, source: res.source, discountPct: !markdown && (manager || pro) ? l.discountPct : 0 };
   });
   const priced = pricedAt(new Date().toISOString());
   // Promotions (Business) : le SERVEUR calcule remises et total (aperçu = même calcul qu'une vraie vente, rien n'est écrit) ; hors ligne, elles sont appliquées à la synchronisation.
   const promoOn = planAllows(useSubscription().data?.entitlement.plan.id, "promotions"); 
   /** Prix de base affiché à la vente : le serveur le retient s'il a réellement eu cours (vente envoyée après un changement de prix). */
   const seenPrice = (l: { productId: string; variantId?: string }) => (l.variantId ? variantsQ.data?.find((v) => v.$id === l.variantId)?.price : products.data?.find((p) => p.$id === l.productId)?.price);
-  const apiLines = cart.map((l) => ({ productId: l.productId, seenPrice: seenPrice(l), ...((manager || pro) && (l.discountPct ?? 0) > 0 ? { discountPct: l.discountPct } : {}), ...(l.variantId ? { variantId: l.variantId } : {}), ...(l.serials ? { qty: l.qty, serials: l.serials, serialQtys: l.serials.map((sn) => l.snQty?.[sn] ?? 1) } : l.unit ? { qty: l.unitQty!, unit: l.unit } : { qty: l.qty }) }));
+  const apiLines = cart.map((l, i) => ({ productId: l.productId, seenPrice: seenPrice(l), ...(lotsOn && trackingOf(products.data?.find((p) => p.$id === l.productId) ?? {}) === "lot" ? { seenMarkdown: priced[i]?.markdown ?? 0 } : {}), ...(!priced[i]?.markdown && (manager || pro) && (l.discountPct ?? 0) > 0 ? { discountPct: l.discountPct } : {}), ...(l.variantId ? { variantId: l.variantId } : {}), ...(l.serials ? { qty: l.qty, serials: l.serials, serialQtys: l.serials.map((sn) => l.snQty?.[sn] ?? 1) } : l.unit ? { qty: l.unitQty!, unit: l.unit } : { qty: l.qty }) }));
   const proOn = planAllows(useSubscription().data?.entitlement.plan.id, "promotionsPro"); const pro = planAllows(useSubscription().data?.entitlement.plan.id, "smartPosPro");
   const [approvals, setApprovals] = useState<Partial<Record<ApprovalKind, string>>>({}); const [asked, setAsked] = useState<Partial<Record<ApprovalKind, string>>>({}); const [askBusy, setAskBusy] = useState(false);
   const cartSig = JSON.stringify(apiLines) + customerId + coupon; useEffect(() => { setApprovals({}); setAsked({}); }, [cartSig]); // une approbation ne vaut que pour CE panier
@@ -165,7 +171,7 @@ export function PosPage() {
     setMsg(""); if (!payState.ok) return setMsg(payState.errors[0] ?? "Paiement incohérent"); setBusy(true);
     try {
       const clientId = crypto.randomUUID(); const soldAt = new Date().toISOString();
-      const linesAt = pricedAt(soldAt).map((l, i) => (pv?.lines[i] ? { ...l, amount: pv.lines[i]!.amount, name: pv.lines[i]!.promo ? `${l.name} (promo ${pv.lines[i]!.promo!.name})` : l.name } : l)); const tot = pv ? pv.total : cartTotal(linesAt); // prix évalués à la date de la vente envoyée au serveur
+      const linesAt = pricedAt(soldAt).map((l, i) => (pv?.lines[i] ? { ...l, amount: pv.lines[i]!.amount, name: pv.lines[i]!.promo ? `${l.name} (promo ${pv.lines[i]!.promo!.name})` : l.markdown ? `${l.name} (démarque)` : l.name } : l.markdown ? { ...l, name: `${l.name} (démarque)` } : l)); const tot = pv ? pv.total : cartTotal(linesAt); // prix évalués à la date de la vente envoyée au serveur
       const st2 = evaluatePay(tot, payLines, { hasCustomer: !!customer, credit: customer ? { balance: customer.creditBalance ?? 0, limit: customer.creditLimit ?? 0 } : undefined }); if (!st2.ok) return setMsg(st2.errors[0] ?? "Paiement incohérent");
       await queueSale({ clientId, soldAt, customerId: customerId || undefined, ...(coupon && pv?.coupon?.ok ? { couponCode: coupon } : {}), lines: apiLines, payments: st2.payments, ...(approvals.margin || approvals.discount ? { approvals } : {}), session: s }); setLastId(clientId); setLastSync(undefined);
       // Même formule de numéro que le serveur : le ticket imprimé hors ligne porte le bon numéro.
@@ -237,11 +243,11 @@ export function PosPage() {
           <div className="px-4 pb-4 flex flex-col gap-2">
           {priced.map((l, i) => (
             <div key={l.key} className="d3-line-in flex flex-wrap items-center justify-end gap-2 border-b border-line pb-2 last:border-0"><Thumb id={products.data?.find((x) => x.$id === l.productId)?.imageFileId} size={40} className="shrink-0" />
-              <span className="flex-1 min-w-[11rem]"><span className="block font-semibold leading-tight">{l.name}</span><span className="text-xs text-muted">{l.unit ? `${formatQty(l.unitQty!)} ${unitLabel(l.unit).toLowerCase()} = ${formatQty(l.qty)} · ` : ""}{pv?.lines[i]?.promo ? <><s className="text-muted">{formatFcfa(pv.lines[i]!.baseAmount ?? 0)}</s> <b className="text-ok">−{formatFcfa(pv.lines[i]!.promo!.discount)} → {formatFcfa(pv.lines[i]!.amount)}</b></> : formatFcfa(l.amount)}{pv?.lines[i]?.promo && <span className="block text-ok">Promotion : {pv.lines[i]!.promo!.name}{pv.lines[i]!.promo!.code ? ` (${pv.lines[i]!.promo!.code})` : ""}</span>}{l.source !== "base" && <b className="ml-1 text-ok">· {l.source === "promo" ? "Promo" : l.source === "category" ? `Tarif ${categoryLabel(customer?.category).toLowerCase()}` : "Prix par quantité"}</b>}</span></span>
+              <span className="flex-1 min-w-[11rem]"><span className="block font-semibold leading-tight">{l.name}</span><span className="text-xs text-muted">{l.unit ? `${formatQty(l.unitQty!)} ${unitLabel(l.unit).toLowerCase()} = ${formatQty(l.qty)} · ` : ""}{priced[i]?.markdown ? <span className="font-semibold text-warn">Démarque −{formatFcfa(priced[i]!.markdown)} · </span> : null}{pv?.lines[i]?.promo ? <><s className="text-muted">{formatFcfa(pv.lines[i]!.baseAmount ?? 0)}</s> <b className="text-ok">−{formatFcfa(pv.lines[i]!.promo!.discount)} → {formatFcfa(pv.lines[i]!.amount)}</b></> : formatFcfa(l.amount)}{pv?.lines[i]?.promo && <span className="block text-ok">Promotion : {pv.lines[i]!.promo!.name}{pv.lines[i]!.promo!.code ? ` (${pv.lines[i]!.promo!.code})` : ""}</span>}{l.source !== "base" && <b className="ml-1 text-ok">· {l.source === "promo" ? "Promo" : l.source === "category" ? `Tarif ${categoryLabel(customer?.category).toLowerCase()}` : "Prix par quantité"}</b>}</span></span>
               {l.serials ? <><span className="text-xs text-muted max-w-[8rem] truncate" title={l.serials.join(", ")}>N° {l.serials.map((sn) => ((l.snQty?.[sn] ?? 1) > 1 ? `${sn} ×${l.snQty![sn]}` : sn)).join(", ")}</span><button className="btn-ghost icon-btn" aria-label="Retirer" onClick={() => setCart((c) => c.filter((x) => x.key !== l.key))}><Minus size={16} /></button></> : <>
               <span className="flex items-center gap-1 shrink-0"><button className="btn-ghost icon-btn" aria-label="Moins" onClick={() => step(l.key, -1)}><Minus size={16} /></button>
               <span className="min-w-8 text-center">{formatQty(l.unit ? l.unitQty! : l.qty)}</span>
-              <button className="btn-ghost icon-btn" aria-label="Plus" onClick={() => step(l.key, 1)}><Plus size={16} /></button>{(manager || pro) && <input className="input !w-14 !py-1 !px-1 text-center text-xs" inputMode="numeric" aria-label={`Remise ${l.name} (%)`} placeholder="%" value={l.discountPct ? String(l.discountPct) : ""} onChange={(e) => { const v = Math.min(100, Number(e.target.value.replace(/\D/g, "")) || 0); setCart((c) => c.map((x) => (x.key === l.key ? { ...x, discountPct: v } : x))); }} />}</span></>}
+              <button className="btn-ghost icon-btn" aria-label="Plus" onClick={() => step(l.key, 1)}><Plus size={16} /></button>{(manager || pro) && !priced[i]?.markdown && <input className="input !w-14 !py-1 !px-1 text-center text-xs" inputMode="numeric" aria-label={`Remise ${l.name} (%)`} placeholder="%" value={l.discountPct ? String(l.discountPct) : ""} onChange={(e) => { const v = Math.min(100, Number(e.target.value.replace(/\D/g, "")) || 0); setCart((c) => c.map((x) => (x.key === l.key ? { ...x, discountPct: v } : x))); }} />}</span></>}
             </div>
           ))}
           {promoOn && <>

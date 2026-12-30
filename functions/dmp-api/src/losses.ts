@@ -27,7 +27,7 @@ async function gate(store: Store, ctx: Ctx) {
   if (roleOf(ctx.roles) !== "owner" && !ctx.modules?.includes("pos") && !ctx.modules?.includes("stock")) throw new HttpError(403, "Accès Caisse ou Stock requis");
   await needFeature(store, ctx, "articles");
 }
-async function lossRole(store: Store, ctx: Ctx): Promise<Role> {
+export async function lossRole(store: Store, ctx: Ctx): Promise<Role> {
   const role = roleOf(ctx.roles); if (role === "owner" || role === "manager") return role;
   const staff = await store.get("staff", ctx.userId);
   if (!staff || staff.tenantId !== ctx.tenantId) return "none";

@@ -2,7 +2,7 @@ import { dehydrate, hydrate, type DehydratedState, type QueryClient } from "@tan
 import { openDB } from "idb";
 
 /** Données mises en cache sur l'appareil pour que la caisse démarre sans réseau (les ventes, elles, sont déjà gardées par offline.ts). */
-const KEYS = new Set(["products", "products-all", "variants-all", "variants-every", "stock", "customers", "units-all", "rules-all", "shop", "subscription", "pay-settings", "components-all"]);
+const KEYS = new Set(["products", "products-all", "variants-all", "variants-every", "stock", "customers", "units-all", "rules-all", "shop", "subscription", "pay-settings", "components-all", "markdown-till"]);
 const db = () => openDB("dmp-cache", 1, { upgrade(d) { if (!d.objectStoreNames.contains("kv")) d.createObjectStore("kv"); } });
 const enc = (v: unknown): string => JSON.stringify(v, (_k, x) => (x instanceof Map ? { __map: [...x] } : x));
 const dec = (t: string): unknown => JSON.parse(t, (_k, x) => (x && typeof x === "object" && Array.isArray((x as { __map?: unknown }).__map) ? new Map((x as { __map: [unknown, unknown][] }).__map) : x));
