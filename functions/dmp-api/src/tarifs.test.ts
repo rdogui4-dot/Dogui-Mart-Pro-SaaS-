@@ -141,3 +141,21 @@ describe("prix programmés, surveillance, étiquettes", () => {
     expect((await ok(call("own", "article.labels.pending"))).keys).toEqual([]);
   });
 });
+
+describe("rapport tarifaire", () => {
+  it("perte de valeur, écart de facture et supplément réellement vendu ; aucune écriture ; réservé au gérant et au propriétaire", async () => {
+    await receipt(pid, 700, 800);
+    await ok(call("own", "price.review.decide", { eventId: "ev1", decision: "apply", price: 1150, reason: "fournisseur" }));
+    await st.create("stock_moves", "m1", T, { tenantId: T, shopId: shop, productId: pid, kind: "purchase", qty: 10 });
+    await ok(call("own", "checkout", { clientId: "vente-00000001", lines: [{ productId: pid, qty: 3 }], payments: [{ method: "cash", amount: 5000 }] }));
+    const loss = (await ok(call("own", "article.save", { data: { name: "Perte", price: 100, cost: 150 }, initialQty: 4 }))).id;
+    await st.create("purchase_orders", "po1", T, { tenantId: T, shopId: shop, number: "BC-9", supplierId: "s", status: "received", lines: JSON.stringify([{ productId: loss, qty: 10, unitCost: 100 }]) });
+    await st.create("invoices", "inv1", T, { tenantId: T, shopId: shop, number: "F", kind: "supplier", partyId: "s", poId: "po1", total: 1200, status: "unpaid" });
+    const before = st.rows("journal_entries").length;
+    const r = await ok(call("own", "price.report", { days: 30 }));
+    expect(r.up).toBe(1); expect(r.lossTotal).toBe(200); expect(r.gaps[0]).toMatchObject({ number: "BC-9", gap: 200 }); expect(r.gains[0]).toMatchObject({ qty: 3, extra: 450 });
+    expect(st.rows("journal_entries").length).toBe(before);
+    await ok(call("own", "price.delegate.set", { userId: "mag", on: true }));
+    expect((await call("mag", "price.report", {})).status).toBe(403);
+  });
+});

@@ -68,6 +68,16 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     const dl = page.waitForEvent("download"); await page.getByRole("button", { name: /Créer le PDF/ }).click(); await dl;
     await page.getByText("à réimprimer", { exact: false }).waitFor({ state: "detached" });
   });
+  await step("rapport : changements, perte de valeur, écart de facture, export", async () => {
+    const soap = st.rows("products").find((p) => p.name === "Savon à perte").$id;
+    await st.create("stock_moves", "mv-soap", "t1", { tenantId: "t1", shopId: shop, productId: soap, kind: "purchase", qty: 4 });
+    await st.create("purchase_orders", "po1", "t1", { tenantId: "t1", shopId: shop, number: "BC-0009", supplierId: "s1", status: "received", lines: JSON.stringify([{ productId: id, qty: 10, unitCost: 1000 }]) });
+    await st.create("invoices", "inv1", "t1", { tenantId: "t1", shopId: shop, number: "FF-1", kind: "supplier", partyId: "s1", poId: "po1", total: 10500, status: "unpaid" });
+    await page.goto(h.url("tarifs")); await tab("Rapport"); await page.getByText("BC-0009", { exact: false }).waitFor(); await page.getByText("Savon à perte").first().waitFor();
+    need(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "débordement");
+    await page.screenshot({ path: path.join(OUT, "tarifs-rapport.png"), fullPage: true });
+    const dl = page.waitForEvent("download"); await page.getByRole("button", { name: "Exporter pour le comptable (Excel)" }).click(); need((await dl).suggestedFilename().endsWith(".xlsx"), "fichier");
+  });
   await h.close();
   console.log(process.exitCode ? "ÉCHEC" : "TOUT PASSE");
 })();

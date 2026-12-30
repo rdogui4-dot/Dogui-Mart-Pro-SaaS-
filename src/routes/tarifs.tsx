@@ -5,6 +5,7 @@ import { ModuleHeader } from "@/components/kit";
 import { BulkTab } from "./tarifs-bulk";
 import { HistoryTab } from "./tarifs-history";
 import { RulesTab } from "./tarifs-rules";
+import { ReportTab } from "./tarifs-report";
 import { ScheduledList, ScheduledTab } from "./tarifs-scheduled";
 import { WatchList } from "./tarifs-watch";
 import { TabMenu } from "@/components/TabMenu";
@@ -17,9 +18,9 @@ type Item = { eventId: string; productId: string; variantId: string; name: strin
 type Delegate = { userId: string; name: string; role: string; delegate: boolean };
 const REASON: Record<ReviewReason, string> = { loss: "Vente à perte", margin: "Marge sous le minimum", cost_up: "Coût en hausse", cost_down: "Coût en baisse" };
 
-type Tab = "review" | "bulk" | "planned" | "history" | "rules";
+type Tab = "review" | "bulk" | "planned" | "history" | "report" | "rules";
 
-const TABS: [Tab, string][] = [["review", "Alertes"], ["bulk", "Tarifs"], ["planned", "Programmés"], ["history", "Historique"], ["rules", "Règles"]];
+const TABS: [Tab, string][] = [["review", "Alertes"], ["bulk", "Tarifs"], ["planned", "Programmés"], ["history", "Historique"], ["report", "Rapport"], ["rules", "Règles"]];
 
 export function TarifsPage() {
   const { session } = useSession(); const s = session!; const qc = useQueryClient(); const owner = s.role === "owner";
@@ -33,7 +34,7 @@ export function TarifsPage() {
       <ModuleHeader icon={Tag} title="Gestion Tarifaire" subtitle="Prix à revoir, tarifs, historique et règles" />
       <TabMenu>
         <nav aria-label="Rubrique" className="flex rounded-xl border border-line bg-subtle p-1 gap-1">
-          {TABS.map(([k, l]) => <button key={k} type="button" aria-current={tab === k ? "true" : undefined} onClick={() => { setMsg(""); setTab(k); }} className={`flex-1 min-h-10 rounded-lg px-3 text-sm font-semibold ${tab === k ? "bg-surface text-brand shadow-[var(--shadow-card)]" : "text-soft"}`}>{l}</button>)}
+          {TABS.filter(([k]) => k !== "report" || owner || s.role === "manager").map(([k, l]) => <button key={k} type="button" aria-current={tab === k ? "true" : undefined} onClick={() => { setMsg(""); setTab(k); }} className={`flex-1 min-h-10 rounded-lg px-3 text-sm font-semibold ${tab === k ? "bg-surface text-brand shadow-[var(--shadow-card)]" : "text-soft"}`}>{l}</button>)}
         </nav>
       </TabMenu>
       {msg && <p className="text-sm text-ok" role="status">{msg}</p>}
@@ -41,6 +42,7 @@ export function TarifsPage() {
       {tab === "planned" && <ScheduledTab onDone={done} />}
       {tab === "review" && <ScheduledList dueOnly onDone={done} />}
       {tab === "history" && <HistoryTab onDone={done} />}
+      {tab === "report" && <ReportTab />}
       {tab === "rules" && <RulesTab onDone={done} />}
       {tab === "review" && <section className="flex flex-col gap-3" aria-label="Prix à revoir">
         <h2 className="font-semibold">À revoir{reviews.data ? ` (${reviews.data.items.length})` : ""}</h2>

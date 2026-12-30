@@ -4,6 +4,8 @@ import { needFeature, saveProduct } from "./articles";
 import { PRICE_RIGHT, assertPriceChange, cleanReason, priceRole, priceSettings, reasonId, settingsId, rowId } from "./price-rights";
 import { evaluateForSale, loadEnabledPromotions } from "./promotions";
 import { bundleGross } from "../../../src/domain/bundles";
+import { poTotals } from "../../../src/domain/purchasing-plus";
+import { stockSnapshot } from "./stock-snapshot";
 import { fromScaled, scaleOf, unitRowId } from "../../../src/domain/quantity";
 import { rightsOf } from "./pos-pro";
 import { saveVariant } from "./variants";
@@ -273,4 +275,68 @@ export async function decideScheduled(store: Store, ctx: Ctx, b: { id?: string; 
   else throw new HttpError(400, "Décision inconnue");
   await store.update("audit_log", row.$id, { action: `price.schedule.${b.decision}`, userId: ctx.userId });
   return { id: row.$id, decision: b.decision };
+}
+
+// ---------------------------------------------------------------- rapport : signalements pour le comptable (lecture seule, aucune écriture)
+const jsonOr = <T>(raw: unknown, or: T): T => { try { return JSON.parse(String(raw)) as T; } catch { return or; } };
+type SoldLine = { productId?: string; variantId?: string; unitPrice?: number; qty?: number; unit?: string };
+
+export async function priceReport(store: Store, ctx: Ctx, b: { days?: unknown }) {
+  await gate(store, ctx); if ((await priceRole(store, ctx)) !== "full") throw new HttpError(403, "Rapport réservé au propriétaire ou au gérant");
+  const days = Number(b.days) === 90 ? 90 : 30; const since = new Date(Date.now() - days * 86_400_000).toISOString(); const where = scope(ctx);
+  const products = new Map((await store.scan("products", where)).rows.map((p) => [p.$id, p]));
+  const variants = new Map((await store.scan("article_variants", where)).rows.map((v) => [v.$id, v]));
+  const nameOf = (productId: string, variantId: string) => { const p = products.get(productId); const v = variantId ? variants.get(variantId) : null; return v ? `${p?.name ?? "?"} — ${v.label}` : String(p?.name ?? "Article supprimé"); };
+
+  // 1. changements de prix de la période
+  const history = (await store.scan("price_history", where)).rows.filter((h) => !h.$id.endsWith("_p0") && Number(h.oldPrice) !== Number(h.newPrice))
+    .sort((a, z) => String(a.$createdAt ?? "").localeCompare(String(z.$createdAt ?? "")));
+  const staff = new Map((await store.list("staff", { tenantId: ctx.tenantId }, 500)).map((x) => [x.$id, String(x.name)]));
+  const changes = [];
+  for (const h of history.filter((h) => String(h.$createdAt ?? "") >= since)) {
+    const why = await store.get("audit_log", reasonId(h.$id));
+    changes.push({ at: String(h.$createdAt ?? ""), name: nameOf(String(h.productId), String(h.variantId ?? "")), oldPrice: Number(h.oldPrice), newPrice: Number(h.newPrice), by: staff.get(String(h.userId)) ?? "Propriétaire", reason: why ? String(why.detail) : "" });
+  }
+
+  // 2. stock dont le prix de vente est sous le coût moyen : perte de valeur à signaler
+  const snap = await stockSnapshot(store, where);
+  const losses = snap.items.flatMap((i) => {
+    const t = i.variantId ? variants.get(i.variantId) : products.get(i.productId); const price = Number(t?.price ?? 0), cost = Number(t?.cost ?? 0);
+    return t && i.qty > 0 && cost > 0 && price < cost ? [{ name: i.name, qty: i.qty, cost, price, loss: Math.round((cost - price) * i.qty) }] : [];
+  }).sort((a, z) => z.loss - a.loss);
+
+  // 3. commandes facturées plus qu'elles ne valent (les factures fournisseur sont saisies en total, pas ligne par ligne)
+  const invoiced = new Map<string, number>();
+  for (const i of (await store.scan("invoices", { ...where, kind: "supplier" })).rows) if (i.poId && i.status !== "cancelled" && i.provisional !== true && String(i.$createdAt ?? i.issuedOn ?? "9") >= since) invoiced.set(String(i.poId), 0);
+  for (const i of (await store.scan("invoices", { ...where, kind: "supplier" })).rows) if (invoiced.has(String(i.poId)) && i.status !== "cancelled" && i.provisional !== true) invoiced.set(String(i.poId), invoiced.get(String(i.poId))! + Number(i.total));
+  const gaps = [];
+  for (const [poId, total] of invoiced) {
+    const po = await store.get("purchase_orders", poId); if (!po || po.tenantId !== ctx.tenantId) continue;
+    const ordered = poTotals(jsonOr(po.lines, []), Number(po.transportFee ?? 0), Number(po.otherFees ?? 0), Number(po.taxRatePct ?? 0)).totalTtc;
+    if (total > ordered) { const sup = await store.get("suppliers", String(po.supplierId)); gaps.push({ number: String(po.number), supplier: String(sup?.name ?? ""), ordered, invoiced: total, gap: total - ordered }); }
+  }
+
+  // 4. supplément réellement encaissé depuis les hausses appliquées à partir d'une alerte de réception
+  const applied: { key: string; price: number; at: string }[] = [];
+  for (const e of (await store.scan("article_cost_events", where)).rows.filter((e) => e.kind === "receipt")) {
+    const row = await store.get("audit_log", decisionId(e.$id)); if (!row) continue; const d = jsonOr<{ decision?: string; price?: number }>(row.detail, {});
+    if (d.decision !== "apply" || !d.price) continue; const key = `${e.productId}|${e.variantId ?? ""}`;
+    const h = history.filter((h) => `${h.productId}|${h.variantId ?? ""}` === key && Number(h.newPrice) === d.price && String(h.$createdAt ?? "") >= String(e.$createdAt ?? "")).at(0);
+    if (h) applied.push({ key, price: d.price, at: String(h.$createdAt ?? "") });
+  }
+  const sales = applied.length ? (await store.scan("sales", where)).rows.filter((x) => x.status !== "cancelled" && x.status !== "refunded") : [];
+  const gains = [];
+  for (const a of applied) {
+    const h = history.find((h) => `${h.productId}|${h.variantId ?? ""}` === a.key && String(h.$createdAt ?? "") === a.at && Number(h.newPrice) === a.price)!;
+    const up = a.price - Number(h.oldPrice); if (up <= 0) continue;
+    const until = history.find((x) => `${x.productId}|${x.variantId ?? ""}` === a.key && String(x.$createdAt ?? "") > a.at)?.$createdAt ?? "9999";
+    const from = a.at > since ? a.at : since; let qty = 0;
+    for (const sale of sales) { const at = String(sale.soldAt ?? sale.$createdAt ?? ""); if (at < from || at >= String(until)) continue;
+      for (const l of jsonOr<SoldLine[]>(sale.lines, [])) if (`${l.productId}|${l.variantId ?? ""}` === a.key && !l.unit && Number(l.unitPrice) === a.price) qty += Number(l.qty ?? 0); }
+    const [productId = "", variantId = ""] = a.key.split("|");
+    if (qty > 0) gains.push({ name: nameOf(productId, variantId), oldPrice: Number(h.oldPrice), newPrice: a.price, qty, extra: Math.round(up * qty) });
+  }
+
+  return { days, changes: changes.reverse().slice(0, 500), up: changes.filter((c) => c.newPrice > c.oldPrice).length, down: changes.filter((c) => c.newPrice < c.oldPrice).length,
+    losses: losses.slice(0, 200), lossTotal: losses.reduce((s, l) => s + l.loss, 0), gaps, gapTotal: gaps.reduce((s, g) => s + g.gap, 0), gains, gainTotal: gains.reduce((s, g) => s + g.extra, 0) };
 }
