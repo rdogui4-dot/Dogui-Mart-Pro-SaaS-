@@ -15,8 +15,8 @@ export function TarifsPage() {
   const { session } = useSession(); const s = session!; const qc = useQueryClient(); const owner = s.role === "owner";
   const reviews = useQuery({ queryKey: ["price-reviews", s.shopId], queryFn: () => api<{ items: Item[] }>(s, "price.review.list"), retry: 0 });
   const delegates = useQuery({ queryKey: ["price-delegates", s.shopId], enabled: owner, queryFn: () => api<{ staff: Delegate[] }>(s, "price.delegate.list"), retry: 0 });
-  const setDelegate = useMutation({ mutationFn: (d: { userId: string; on: boolean }) => api(s, "price.delegate.set", d), onSettled: () => qc.invalidateQueries({ queryKey: ["price-delegates", s.shopId] }) });
-  const [msg, setMsg] = useState("");
+  const setDelegate = useMutation({ mutationFn: (d: { userId: string; on: boolean }) => api(s, "price.delegate.set", d), onSettled: async (_, __, d) => { await qc.invalidateQueries({ queryKey: ["price-delegates", s.shopId] }); setClicked(({ [d.userId]: _done, ...rest }) => rest); } });
+  const [msg, setMsg] = useState(""); const [clicked, setClicked] = useState<Record<string, boolean>>({}); // la case suit le clic tout de suite
   const done = (text: string) => { setMsg(text); void qc.invalidateQueries({ queryKey: ["price-reviews", s.shopId] }); void qc.invalidateQueries({ queryKey: ["products"] }); void qc.invalidateQueries({ queryKey: ["products-all", s.shopId] }); };
   return (
     <div className="flex flex-col gap-4">
@@ -34,7 +34,7 @@ export function TarifsPage() {
           <h2 className="font-semibold">Délégués aux prix</h2>
           <p className="text-xs text-muted">Le propriétaire et le gérant changent les prix sans limite. Un délégué change un prix de {DELEGATE_MAX_PCT} % au plus, jamais sous le coût, et doit avoir accès au Stock.</p>
           {delegates.data && !delegates.data.staff.length && <p className="text-sm text-muted">Aucun employé à désigner.</p>}
-          {delegates.data?.staff.map((d) => <label key={d.userId} className="flex items-center gap-3 min-h-11 text-sm"><input type="checkbox" className="size-5" checked={setDelegate.isPending && setDelegate.variables.userId === d.userId ? setDelegate.variables.on : d.delegate} disabled={setDelegate.isPending} onChange={(e) => setDelegate.mutate({ userId: d.userId, on: e.target.checked })} />{d.name}</label>)}
+          {delegates.data?.staff.map((d) => <label key={d.userId} className="flex items-center gap-3 min-h-11 text-sm"><input type="checkbox" className="size-5" checked={clicked[d.userId] ?? d.delegate} disabled={setDelegate.isPending} onChange={(e) => { setClicked((c) => ({ ...c, [d.userId]: e.target.checked })); setDelegate.mutate({ userId: d.userId, on: e.target.checked }); }} />{d.name}</label>)}
           {(delegates.isError || setDelegate.isError) && <p className="text-sm text-bad" role="alert">{((delegates.error ?? setDelegate.error) as Error).message}</p>}
         </section>
       )}
