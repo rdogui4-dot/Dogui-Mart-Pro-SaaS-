@@ -214,7 +214,8 @@ export function PosPage() {
         })}
         {!products.isLoading && shown.length === 0 && <p className="col-span-2 text-muted text-center py-6">{(products.data ?? []).length ? "Aucun article ne correspond à la recherche." : "Aucun produit. Ajoutez-en dans Stock."}</p>}
       </div>
-      <nav aria-label="Actions de caisse" className="card !p-2 flex flex-wrap gap-2 lg:sticky lg:bottom-0 z-10">
+      {/* affichées une fois le catalogue là : sinon elles remontaient quand les tuiles remplaçaient les blocs d'attente (CLS) */}
+      {!products.isLoading && <nav aria-label="Actions de caisse" className="card !p-2 flex flex-wrap gap-2 lg:sticky lg:bottom-0 z-10">
         {([
           { k: "client", l: "Client", key: "F3", i: UserRound, on: () => act.client(), dis: !cart.length, why: "Ajoutez d'abord un article" },
           ...(manager || pro ? [{ k: "disc", l: "Remise", key: "F6", i: Percent, on: () => act.discount(), dis: !cart.length, why: "Panier vide" }] : []),
@@ -224,7 +225,7 @@ export function PosPage() {
           { k: "resume", l: `Reprendre${held.length ? ` (${held.length})` : ""}`, key: "", i: PlayCircle, on: () => setResume(true), dis: !held.length, why: "Aucun panier en attente" },
         ] as const).map((b) => { const I = b.i; return <button key={b.k} type="button" className="btn-ghost shrink-0 !min-h-11 sm:!min-h-12 !px-2.5 sm:!px-3 inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm disabled:opacity-40" disabled={b.dis} title={b.dis ? b.why : undefined} onClick={b.on}><I size={18} aria-hidden="true" /><span>{b.l}</span>{b.key && <kbd className="hidden sm:inline text-[0.6875rem] text-soft font-sans">{b.key}</kbd>}</button>; })}
         {smart && <Link to="/caisse" className="btn-ghost shrink-0 !min-h-11 sm:!min-h-12 !px-2.5 sm:!px-3 inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm ml-auto bg-[var(--tint-violet-bg)] !border-transparent text-[var(--tint-violet)] font-semibold"><CalendarCheck size={18} aria-hidden="true" />Fin de journée</Link>}
-      </nav>
+      </nav>}
       </div>
       <div ref={panelRef} id="panier" className="flex flex-col gap-3 min-w-0 scroll-mt-4 lg:sticky lg:top-0 lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-2" aria-label="Panier">
       {cart.length === 0 && <div className="hidden lg:block card text-center text-muted py-8">Panier vide : touchez un article pour l'ajouter.</div>}
