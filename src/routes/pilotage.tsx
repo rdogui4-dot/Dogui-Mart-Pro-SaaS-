@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, BarChart3, ChevronDown, Coins, Download, Eye, FileText, Filter, LayoutGrid, Lock, Package, Percent, RefreshCw, RotateCw, ShoppingCart, TrendingDown, TrendingUp, Users, WifiOff, Zap } from "lucide-react";
@@ -98,8 +99,10 @@ export function PilotagePage() {
         <KpiTile icon={RotateCw} tint="violet" label="Rotation des stocks" loading={k.isLoading} value={kd?.rotation == null ? "—" : `${kd.rotation.toLocaleString("fr-FR")} fois`} sub={kd && kd.rotation == null ? "non calculable" : "sur la période"} />
         <KpiTile icon={Coins} tint="cyan" label="Résultat net" loading={k.isLoading} value={kd?.net == null ? "—" : formatFcfa(kd.net)} sub={kd ? (kd.net == null ? "non calculable" : `dépenses ${formatFcfa(kd.expenses)}`) : undefined} {...dl(kd?.netDelta)} />
       </KpiRow>
+      <TabMenu>
       <PillTabs idBase="rpt" label="Sections Rapports & Analyses" value={MAIN.some((t) => t.key === tab) ? tab : ("" as Tab)} onChange={setTab} items={MAIN} />
       <div role="tablist" aria-label="Autres vues" className="scroll-x !gap-1.5 -mt-1 md:flex-wrap md:overflow-x-visible">{EXTRA.map(([id, l]) => <button key={id} role="tab" type="button" aria-selected={tab === id} className="chip !min-h-8 !py-1 !px-3 text-sm" onClick={() => setTab(id)}>{l}</button>)}</div>
+      </TabMenu>
       {tab === "fin" && sub2([["profit", "Rentabilité"], ["purchases", "Achats"]], finSub, setFinSub, "Rapports financiers")}
       {tab === "adv" && sub2([["forecast", "Prévisions"], ["stores", "Magasins"]], advSub, setAdvSub, "Analyses avancées")}
       {space !== "essential" && <>

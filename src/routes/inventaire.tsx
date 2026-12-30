@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Plus, ScanLine, WifiOff, ClipboardCheck, ClipboardList, RefreshCw, CheckCircle2, SlidersHorizontal, EyeOff, ScanBarcode, GitCompare, ShieldCheck } from "lucide-react";
@@ -61,7 +62,7 @@ export function InventairePage() {
     </KpiRow>
     {!navigator.onLine && <div className="card border border-warn/40 text-sm flex gap-2" role="alert"><WifiOff size={16} className="text-warn shrink-0 mt-0.5" /><span>Hors ligne : chaque saisie est enregistrée côté serveur ; reconnectez-vous pour continuer le comptage.</span></div>}
     {proOn && <AlertsBar onOpen={openInv} />}
-    {proOn && <nav aria-label="Sections Pro" className="scroll-x">{([["inv", "Inventaires"], ["camp", "Campagnes"], ["plan", "Planification"]] as [typeof tab, string][]).map(([k, l]) => <button key={k} className="chip" aria-current={tab === k} onClick={() => setTab(k)}>{l}</button>)}</nav>}
+    {proOn && <TabMenu><nav aria-label="Sections Pro" className="scroll-x">{([["inv", "Inventaires"], ["camp", "Campagnes"], ["plan", "Planification"]] as [typeof tab, string][]).map(([k, l]) => <button key={k} className="chip" aria-current={tab === k} onClick={() => setTab(k)}>{l}</button>)}</nav></TabMenu>}
     {proOn && tab === "camp" && <CampaignsView onOpen={(id, shopId) => { if (shopId !== s.shopId) switchShop(shopId); openInv(id); }} />}
     {proOn && tab === "plan" && <PlanView onOpen={openInv} />}
     {(!proOn || tab === "inv") && <>

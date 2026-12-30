@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 import { backend } from "@/lib/backend";
 import { useState } from "react";
 import { DataGrid, StatusPill } from "@/components/DataGrid";
@@ -65,7 +66,9 @@ export function DepensesPage() {
         <KpiTile icon={PiggyBank} tint="green" label="Écart vs période précédente" loading={monthQ.isLoading} value={M ? `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${formatFcfa(Math.abs(diff))}` : "—"} sub={M ? (diff < 0 ? "dépenses en baisse" : diff > 0 ? "dépenses en hausse" : "stable") : undefined} />
       </KpiRow>}
       {rights.error && <Err e={rights.error} />}
+      <TabMenu>
       <PillTabs idBase="depenses" label="Sections des dépenses" value={cur} onChange={setTab} items={tabs} />
+      </TabMenu>
       <TabPanel idBase="depenses" active={cur}>
         {cur === "list" && <div className={view ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]" : ""}>
           <Panel title="Dépenses enregistrées"><List cats={cats.data} canViewAll={view} onOpen={setOpen} /></Panel>

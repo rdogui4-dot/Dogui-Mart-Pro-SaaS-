@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -96,9 +97,11 @@ export function SettingsPage() {
       {can(s, "settings") && <>
         {tab !== "staff" && tab !== "subscription" && <>
           <SettingsKpis />
+          <TabMenu>
           <PillTabs idBase="set" label="Sections des paramètres" value={mainSet.some((t) => t.key === tab) ? tab : ("" as STab)} onChange={setTab} items={mainSet} />
           {/* Équipe et Abonnement ont leur propre entrée dans le menu : leurs onglets ne sont proposés ici que sur téléphone (pas de menu latéral). */}
           <div role="tablist" aria-label="Autres sections" className="scroll-x !gap-1.5 -mt-1 md:flex-wrap md:overflow-x-visible">{([["profile", "Mon profil", ""], ["staff", "Équipe & accès", "md:hidden"], ["subscription", "Abonnement", "md:hidden"], ...(me.data?.admin ? [["platform", "Plateforme", ""]] : [])] as [STab, string, string][]).map(([k, l, c]) => <button key={k} role="tab" type="button" aria-selected={tab === k} className={`chip !min-h-8 !py-1 !px-3 text-sm ${c}`} onClick={() => setTab(k)}>{l}</button>)}</div>
+          </TabMenu>
         </>}
         {(tab === "staff" || tab === "subscription") && <button type="button" className="md:hidden self-start text-sm text-accent-text underline" onClick={() => setTab("general")}>← Retour aux paramètres</button>}
       </>}

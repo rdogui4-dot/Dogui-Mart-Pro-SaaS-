@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 /** Équipe & Permissions (kit) : indicateurs réels, membres (dernière connexion et 2FA lues dans l'annuaire), matrice des droits tirée des règles du serveur,
  *  invitations par lien à usage unique, journal de l'équipe, sécurité, constats MASTER et rapport de sécurité PDF. Réservé au propriétaire. */
 import { useEffect, useRef, useState } from "react";
@@ -43,7 +44,9 @@ export function StaffSection() {
         <KpiTile icon={Clock} tint="cyan" label="Connexions (24 h)" value={c.logins24h ?? "—"} sub={c.logins24h === null ? "annuaire indisponible" : "sessions ouvertes"} />
         <KpiTile icon={ShieldCheck} tint="amber" label="Comptes avec 2FA" value={c.mfa === null ? "—" : `${c.mfa} / ${c.active}`} sub={c.mfa === null ? "annuaire indisponible" : "double authentification"} />
       </KpiRow>
+      <TabMenu>
       <PillTabs idBase="team" label="Sections Équipe & Permissions" value={tab} onChange={setTab} items={tabs} />
+      </TabMenu>
 
       {tab === "ov" && <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4 min-w-0">

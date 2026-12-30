@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 import { useState, type ReactNode } from "react";
 import { Disclaimer } from "@/components/ui";
 import { DataGrid, StatusPill } from "@/components/DataGrid";
@@ -50,8 +51,10 @@ export function FinancePage() {
     <div className="flex flex-col gap-4">
       <ModuleHeader icon={TrendingUp} title="FinI — Finance Intelligente" subtitle="Pilotez votre trésorerie, vos encaissements et la rentabilité de votre activité." actions={<button className="btn-gold !py-2.5 inline-flex items-center gap-2" onClick={() => setTab("transfers")}><Plus size={18} />Enregistrer une opération</button>} />
       <FinKpis />
+      <TabMenu>
       <PillTabs idBase="fin" label="Sections de la finance" value={main.some((t) => t.key === tab) ? tab : ("" as Tab)} onChange={setTab} items={main} />
       <div role="tablist" aria-label="Autres sections de la finance" className="scroll-x !gap-1.5 -mt-2 md:flex-wrap md:overflow-x-visible">{extra.map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={tab === k} className="chip !min-h-8 !py-1 !px-3 text-sm" onClick={() => setTab(k)}>{l}</button>)}</div>
+      </TabMenu>
       {tab !== "ov" && <Disclaimer>Boutique active : comptes et soldes sont gérés boutique par boutique. Les montants viennent des pièces réelles (ventes, dépenses, paiements) ; aucun solde n'est inventé.</Disclaimer>}
       {tab === "ov" && <Overview onTab={setTab} />}{tab === "results" && <Results />}{tab === "profit" && <Profit />}
       {tab === "dash" && <Dash onTab={setTab} />}{tab === "accounts" && <Accounts />}{tab === "flows" && <Flows />}{tab === "transfers" && <Transfers />}{tab === "reco" && <Reco />}{tab === "dues" && <Dues />}{tab === "budgets" && <Budgets mgr={s.role === "owner" || s.role === "manager"} />}{tab === "reports" && <Reports />}{tab === "fc" && <Forecast canAll={s.role === "owner" || s.role === "manager"} />}{tab === "plans" && <Plans />}{tab === "an" && <Analyses canAll={s.role === "owner" || s.role === "manager"} mgr={s.role === "owner" || s.role === "manager"} />}{tab === "rules" && <RulesTab />}

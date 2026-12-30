@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 import { useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -70,7 +71,7 @@ export function StockHub({ legacy }: { legacy: (onCard: Open) => ReactNode }) {
           {manager && s.shops.length > 1 && tab !== "xfer" && <button type="button" className="btn-gold dmp-tag" onClick={() => { setTab("xfer"); setNewXfer((x) => x + 1); }}><Plus size={18} aria-hidden="true" />Nouveau transfert</button>}
         </div>
       </header>
-      <div className="grid grid-cols-3 md:flex md:flex-col gap-1.5">{row("", main)}{pro && row("Analyses", analyses)}{pro && row("Suivi", suivi)}</div>
+      <TabMenu><div className="max-md:contents md:flex md:flex-col gap-1.5">{row("", main)}{pro && row("Analyses", analyses)}{pro && row("Suivi", suivi)}</div></TabMenu>
       {tab === "dash" && <Dashboard onOpen={open} onTab={setTab} pro={pro} />}
       {tab === "art" && legacy(open)}
       {tab === "mov" && <Moves onOpen={open} />}

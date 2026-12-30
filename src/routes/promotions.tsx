@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 import { useMemo, useState } from "react";
 import { DataGrid } from "@/components/DataGrid";
 import { useMinWidth } from "@/lib/media";
@@ -45,8 +46,10 @@ export function PromotionsPage() {
     <div className="flex flex-col gap-4">
       <ModuleHeader icon={Tag} title="Promotions & Offres Commerciales" subtitle="Créez des promotions, boostez vos ventes et fidélisez vos clients." actions={<button className="btn-gold !py-2.5 inline-flex items-center gap-2" onClick={() => setEdit({ p: null })}><Plus size={18} />Créer une promotion</button>} />
       <PromoKpis d={d} products={prods.data ?? []} />
+      <TabMenu>
       <PillTabs idBase="promos" label="Sections des promotions" value={(["list", "combo", "coupons", "loyalty", "results"] as Tab[]).includes(tab) ? tab : ("" as Tab)} onChange={setTab} items={[{ key: "list" as Tab, label: "Promotions actives", icon: Tag }, { key: "combo" as Tab, label: "Offres groupées", icon: Layers, locked: !pro }, { key: "coupons" as Tab, label: "Coupons", icon: TicketPercent, locked: !pro }, { key: "loyalty" as Tab, label: "Programmes de fidélité", icon: Gift }, { key: "results" as Tab, label: "Analyses", icon: BarChart3 }]} />
       <div role="tablist" aria-label="Autres sections des promotions" className="scroll-x !gap-1.5 -mt-2 md:flex-wrap md:overflow-x-visible">{TABS.filter((t) => ["calendar", "perf", "journal", "budgets", "stores", "recos", "settings"].includes(t.k)).sort((a, b) => ["calendar", "perf", "journal", "budgets", "stores", "recos", "settings"].indexOf(a.k) - ["calendar", "perf", "journal", "budgets", "stores", "recos", "settings"].indexOf(b.k)).map((t) => <button key={t.k} role="tab" type="button" aria-selected={tab === t.k} className="chip !min-h-8 !py-1 !px-3 text-sm inline-flex items-center gap-1" onClick={() => setTab(t.k)}>{t.l}{t.pro && !pro && <Lock size={12} aria-label="Réservé à une offre supérieure" />}</button>)}</div>
+      </TabMenu>
       {lst.isLoading && <p className="text-muted text-sm">Chargement…</p>}{lst.error && <p className="text-bad text-sm" role="alert">{(lst.error as Error).message}</p>}
       {d && tab === "list" && <>
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">

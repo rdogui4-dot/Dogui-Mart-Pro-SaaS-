@@ -1,6 +1,6 @@
 /** Système de design du kit « 24 interfaces » (lot K0). Composants partagés par tous les modules ; tout passe par les jetons de couleur.
  *  Règle : ces composants n'inventent aucune valeur. Un indicateur, une variation ou un constat MASTER n'est affiché que si l'écran appelant le fournit (calcul serveur). */
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, Children } from "react";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, FileText, Info, Lock, RefreshCw, Search, Truck, X, XCircle, type LucideIcon } from "lucide-react";
 import { Sheet } from "@/components/ui";
 
@@ -13,10 +13,10 @@ const TINT: Record<Tint, string> = {
 /** En-tête de module : pictogramme bleu, titre, sous-titre, actions (au plus une action principale en or). */
 export function ModuleHeader({ icon: I, title, subtitle, actions }: { icon: LucideIcon; title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-start gap-3">
+    <header className="flex flex-wrap items-center sm:items-start gap-x-3 gap-y-2">
       <span className="hidden sm:flex shrink-0 size-12 rounded-xl items-center justify-center text-accent" aria-hidden="true"><I size={34} strokeWidth={1.75} /></span>
-      <div className="min-w-0 flex-1"><h1 className="text-2xl md:text-[1.75rem] font-bold leading-tight text-brand">{title}</h1>{subtitle && <p className="text-sm text-muted mt-0.5">{subtitle}</p>}</div>
-      {actions && <div className="flex flex-wrap gap-2 w-full sm:w-auto">{actions}</div>}
+      <div className="min-w-0 flex-1 basis-32"><h1 className="text-xl sm:text-2xl md:text-[1.75rem] font-bold leading-tight text-brand">{title.includes(" — ") ? <>{title.split(" — ")[0]}<span className="max-sm:sr-only"> — {title.split(" — ").slice(1).join(" — ")}</span></> : title}</h1>{subtitle && <p className="text-sm text-muted mt-0.5 max-sm:sr-only">{subtitle}</p>}</div>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </header>
   );
 }
@@ -50,7 +50,13 @@ export function Segmented<K extends string>({ label, value, options, onChange }:
   );
 }
 export function KpiRow({ children, cols = 5 }: { children: ReactNode; cols?: 4 | 5 }) {
-  return <div className={`grid grid-cols-2 md:grid-cols-3 gap-3 max-md:[&>*:last-child:nth-child(odd)]:col-span-2 ${cols === 5 ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>{children}</div>;
+  const [all, setAll] = useState(false); const extra = Children.toArray(children).length - 4;
+  return (
+    <>
+      <div className={`grid grid-cols-2 md:grid-cols-3 gap-3 ${extra > 0 && !all ? "max-md:[&>*:nth-child(n+5)]:hidden" : "max-md:[&>*:last-child:nth-child(odd)]:col-span-2"} ${cols === 5 ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>{children}</div>
+      {extra > 0 && <button type="button" data-kpimore aria-expanded={all} onClick={() => setAll(!all)} className="md:hidden self-center min-h-10 px-4 text-sm font-semibold text-accent-text underline">{all ? "Voir moins de chiffres" : `Voir plus de chiffres (${extra})`}</button>}
+    </>
+  );
 }
 
 export type StatusTone = "ok" | "info" | "warn" | "bad" | "muted" | "progress";

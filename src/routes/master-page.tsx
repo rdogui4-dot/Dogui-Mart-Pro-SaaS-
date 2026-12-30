@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 /** MASTER DOGUI — page complète (kit écran 20) : vue d'ensemble (santé expliquée, alertes, recommandations, insights, synthèse du mois), assistant, recommandations, rapports, profil, licence.
  *  Tout chiffre vient du serveur (md.home) ; aucune action n'est exécutée automatiquement ; l'état de l'IA affiché est l'état réel. */
 import { useState } from "react";
@@ -44,7 +45,9 @@ export function MasterPage() {
     <div className="flex flex-col gap-4">
       <ModuleHeader icon={Brain} title="MASTER DOGUI — Le cerveau intelligent de Dogui Mart Pro" subtitle="Votre assistant métier qui analyse, conseille, anticipe et vous aide à prendre les meilleures décisions."
         actions={ai ? <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium border ${ai.ai ? "border-[var(--gold)] text-accent-text" : "border-[var(--line)] text-muted"}`} title={ai.label} aria-label={`État de l'IA : ${ai.ai ? "IA active" : "mode guidé"}`}><span className={`h-2.5 w-2.5 rounded-full ${ai.ai ? "bg-[var(--gold)] motion-safe:animate-pulse" : "bg-[var(--muted)]"}`} aria-hidden="true" />{ai.ai ? "IA active" : "Mode guidé"}</span> : undefined} />
+      <TabMenu>
       <PillTabs idBase="md" label="Sections MASTER DOGUI" value={tab} onChange={setTab} items={items} />
+      </TabMenu>
       {tab === "ov" && <Overview q={h} name={s.name} onAsk={go} onTab={setTab} />}
       {tab === "chat" && <Assistant initial={ask} onSent={() => setTab("chat")} />}
       {tab === "rec" && <Recos />}{tab === "rep" && <Rapports />}{tab === "pro" && <Profil />}{tab === "lic" && <Licence />}

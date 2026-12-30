@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 import { useRef, useState, type ReactNode } from "react";
 import { DataGrid, StatusPill } from "@/components/DataGrid";
 import { useMinWidth } from "@/lib/media";
@@ -52,8 +53,10 @@ export function CrmHub({ legacy }: { legacy: ReactNode }) {
     <div className="flex flex-col gap-4">
       <ModuleHeader icon={Users} title="CRM — Clients, Prospects & Fidélisation" subtitle="Développez votre clientèle, suivez vos relations et fidélisez durablement." actions={<button className="btn-gold !py-2.5 inline-flex items-center gap-2" onClick={() => setForm(true)}><Plus size={18} />Ajouter un client</button>} />
       {mgr && <CrmKpis d={dq.data} loading={dq.isLoading} />}{dq.error && <Err e={dq.error} />}
+      <TabMenu>
       <PillTabs idBase="crm" label="Sections du CRM" value={main.some((t) => t.key === tab) ? tab : ("" as Tab)} onChange={setTab} items={main} />
       <div role="tablist" aria-label="Autres sections du CRM" className="scroll-x !gap-1.5 -mt-2 md:flex-wrap md:overflow-x-visible">{extra.map(([k, l, isPro]) => <button key={k} role="tab" type="button" aria-selected={tab === k} className="chip !min-h-8 !py-1 !px-3 text-sm inline-flex items-center gap-1" onClick={() => setTab(k)}>{l}{isPro && !pro && <Lock size={12} aria-label="Réservé à une offre supérieure" />}</button>)}</div>
+      </TabMenu>
       {tab === "cust" && <div className={mgr ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]" : ""}>
         <Panel title={`Base clients${dq.data ? ` (${dq.data.customers.total})` : ""}`}><Customers key={seg} seg={seg} /></Panel>
         {mgr && <div className="flex flex-col gap-4"><CrmSegments d={dq.data} onSegment={(x) => { setSeg(x); setTab("cust"); }} /><CrmLoyalty d={dq.data} pro={pro} onManage={() => setTab("loy")} /></div>}

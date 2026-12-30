@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 import { CaisseTabs } from "@/components/CaisseTabs";
 import { AmountInput } from "@/components/AmountInput";
 import { useState } from "react";
@@ -33,7 +34,7 @@ export function CaisseProPage() {
   return (
     <div className="flex flex-col gap-3">
       <h1 className="text-2xl font-bold">Caisse Pro</h1>
-      <nav aria-label="Sections" className="scroll-x">{tabs.map(([k, l]) => <button key={k} className="chip" aria-current={tab === k} onClick={() => setTab(k)}>{l}</button>)}</nav>
+      <TabMenu><nav aria-label="Sections" className="scroll-x">{tabs.map(([k, l]) => <button key={k} className="chip" aria-current={tab === k} onClick={() => setTab(k)}>{l}</button>)}</nav></TabMenu>
       {rq.error && <Err e={rq.error} />}
       {tab === "appr" && <Approvals canDecide={approve} />}
       {tab === "var" && approve && <Variances />}

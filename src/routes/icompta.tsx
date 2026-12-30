@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 import { useState, type ReactNode } from "react";
 import { DataGrid, StatusPill } from "@/components/DataGrid";
 import { useMinWidth } from "@/lib/media";
@@ -38,8 +39,10 @@ export function IComptaPage() {
     <div className="flex flex-col gap-4">
       <ModuleHeader icon={Calculator} title="ICompta — Comptabilité Intelligente" subtitle="Gérez votre comptabilité simplement, conformément au SYSCOHADA." actions={acc ? <button className="btn-gold !py-2.5 inline-flex items-center gap-2" onClick={() => setNw(true)}><Plus size={18} />Nouvelle écriture</button> : undefined} />
       {acc && <IcKpis />}
+      <TabMenu>
       <PillTabs idBase="ic" label="Sections ICompta" value={main.some((t) => t.key === tab) ? tab : ("" as Tab)} onChange={setTab} items={main} />
       {!!extra.length && <div role="tablist" aria-label="Autres sections ICompta" className="scroll-x !gap-1.5 -mt-2 md:flex-wrap md:overflow-x-visible">{extra.map(([k, l, , isPro]) => <button key={k} role="tab" type="button" aria-selected={tab === k} className="chip !min-h-8 !py-1 !px-3 text-sm inline-flex items-center gap-1" onClick={() => setTab(k)}>{l}{isPro && !pro && <Lock size={12} aria-label="Réservé à une offre supérieure" />}</button>)}</div>}
+      </TabMenu>
       <Disclaimer>Facturation, comptabilité et rapports au même endroit. Les écritures validées sont immuables et chaînées : toute modification ou suppression est détectée. Paramétrage et règles à faire confirmer par un expert-comptable.</Disclaimer>
       {tab === "ov" && <IcOverview onTab={setTab} onNew={() => setNw(true)} />}
       {tab === "fact" && <CustomerInvoices />}{tab === "act" && <ActivityReports />}{tab === "syn" && <Synthese onTab={setTab} />}{tab === "ent" && <Entries mgr={mgr} />}{tab === "prop" && <Proposals />}{tab === "books" && <Books />}{tab === "third" && <Third />}{tab === "per" && <Periods mgr={mgr} owner={s.role === "owner"} />}{tab === "plan" && <Plan mgr={mgr} owner={s.role === "owner"} />}{tab === "rep" && <Reports />}{PRO_TABS.some(([k]) => k === tab) && <ProPanel tab={tab as ProTab} pro={pro} mgr={mgr} owner={s.role === "owner"} onTab={(t) => setTab(t as Tab)} />}

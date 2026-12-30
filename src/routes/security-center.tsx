@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 /** Security Guardian — Centre de sécurité (propriétaire seulement). Tout ce qui est affiché est MESURÉ par le serveur : un contrôle sans mesure s'affiche « Inconnu », jamais « Conforme ».
  *  Aucun compteur décoratif (« attaques bloquées », carte du monde, IP bloquées…) : l'application n'a pas de pare-feu applicatif et ne les invente pas. */
 import { useState } from "react";
@@ -177,7 +178,9 @@ export function SecurityCenterPage() {
           <KpiTile icon={HelpCircle} tint="violet" label="Inconnus" value={n("unknown")} sub="non mesurables ici" />
         </KpiRow>
         <p className="text-xs text-muted flex items-center gap-1"><Activity size={14} aria-hidden="true" />Mesuré le {when(d.measuredAt)}. Un contrôle sans mesure est « Inconnu » : il n'est jamais présenté comme conforme.</p>
+        <TabMenu>
         <PillTabs idBase="sec" label="Sections du Centre de sécurité" value={tab} onChange={setTab} items={tabs} />
+        </TabMenu>
         <TabPanel idBase="sec" active={tab}>
           {tab === "controls" && <ul className="grid gap-3 md:grid-cols-2">{d.checks.map((c) => <CheckCard key={c.id} c={c} />)}</ul>}
           {tab === "accounts" && <AccountsTab />}

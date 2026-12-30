@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 import { CalendarClock, Check, CreditCard, Download, ExternalLink, FileText, Layers, Minus, Receipt, ShieldCheck, Sparkles, Wallet } from "lucide-react";
 import { ErrorState, InsightCard, LoadingState, Panel, PillTabs, StatusBadge, type PillTab } from "@/components/kit";
 import { subscriptionInsights, perMonth, type Receipt as ReceiptData } from "@/domain/subscription-kit";
@@ -49,7 +50,9 @@ export function SubscriptionSection({ initial }: { initial?: { plan: PlanId; per
   const tabs: PillTab<SubTab>[] = [{ key: "mine", label: "Mon abonnement", icon: CreditCard }, ...(owner ? [{ key: "receipts" as const, label: "Reçus de paiement", icon: FileText, count: receipts.length }, { key: "payments" as const, label: "Paiements", icon: Receipt, count: data.payments.length }] : []), { key: "compare", label: "Comparer les offres", icon: Layers }];
   return (
     <>
+      <TabMenu>
       <PillTabs idBase="abo" label="Sections Abonnement & Facturation" value={tab} onChange={setTab} items={tabs} />
+      </TabMenu>
       {tab === "mine" && <Mine data={data} period={period} setPeriod={setPeriod} cameFrom={cameFrom} picked={picked} receipts={receipts} owner={owner} onPay={setPay} onTab={setTab} />}
       {tab === "receipts" && owner && <Panel title="Reçus de paiement" icon={FileText}><ReceiptList rows={receipts} empty="Aucun paiement validé pour le moment. Un reçu est disponible dès que la plateforme a validé votre paiement Selar." /></Panel>}
       {tab === "payments" && owner && <Panel title="Mes paiements" icon={Receipt}>

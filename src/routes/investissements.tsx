@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 /** IProj-Invest (interface, kit) : vue d'ensemble, projets, simulations, plan de financement (Pro), suivi & rentabilité ; placements, portefeuille, profil de risque, réglages Pro.
  *  Outil d'analyse et de simulation, jamais un conseil : toutes les projections viennent des hypothèses saisies. */
 import { useState } from "react";
@@ -43,8 +44,10 @@ export function InvestPage() {
     <div className="flex flex-col gap-4">
       <ModuleHeader icon={Briefcase} title="IProj-Invest — Investissements & Projections" subtitle="Évaluez vos projets d'entreprise et simulez leur rentabilité à partir de vos propres hypothèses." actions={mgr ? <button className="btn-gold !py-2.5 inline-flex items-center gap-2" onClick={() => setNw(true)}><Plus size={18} />Nouveau projet</button> : undefined} />
       <InvKpis q={f} />
+      <TabMenu>
       <PillTabs idBase="inv" label="Sections Investissements" value={main.some((t) => t.key === tab) ? tab : ("" as Tab)} onChange={setTab} items={main} />
       <div role="tablist" aria-label="Autres sections Investissements" className="scroll-x !gap-1.5 -mt-2 md:flex-wrap md:overflow-x-visible">{extra.map(([k, l, isPro]) => <button key={k} role="tab" type="button" aria-selected={tab === k} className="chip !min-h-8 !py-1 !px-3 text-sm inline-flex items-center gap-1" onClick={() => setTab(k)}>{l}{isPro && !pro && <Lock size={12} aria-label="Réservé à une offre supérieure" />}</button>)}</div>
+      </TabMenu>
       <Disclaimer>Étude de vos projets d'entreprise et suivi de vos placements déclarés. Outil d'analyse et de simulation : ce n'est ni un conseil financier ni une promesse de rendement, et aucune opération n'est exécutée.</Disclaimer>
       {tab === "ov" && <InvOverview q={f} onTab={setTab} />}
       {tab === "proj" && <Items kind="project" mgr={mgr} hideNew />}

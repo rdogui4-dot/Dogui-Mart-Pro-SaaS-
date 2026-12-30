@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 /** IProj Marchés & connaissances : change, économies africaines, BRVM (Pro, source communautaire), contexte mondial (Pro), liens avec vos projets, base de connaissances, sources.
  *  Consultation seulement : chaque chiffre affiche sa source et sa date ; ce n'est jamais un conseil en investissement. */
 import { useMemo, useState } from "react";
@@ -37,7 +38,9 @@ export function Marches() {
   const st = useQ<Status>("mk.status"); const [sub, setSub] = useState<Sub>("fx"); const pro = st.data?.pro === true;
   const subs: [Sub, string, boolean][] = [["fx", "Change", false], ["eco", "Économies africaines", false], ["brvm", "BRVM", true], ["world", "Contexte mondial", true], ["know", "Connaissances", false], ["src", "Sources", false]];
   return <div className="flex flex-col gap-3">
+    <TabMenu>
     <div role="tablist" aria-label="Rubriques des marchés" className="scroll-x !gap-1.5 md:flex-wrap md:overflow-x-visible">{subs.map(([k, l, p]) => <button key={k} role="tab" type="button" aria-selected={sub === k} className="chip !min-h-8 !py-1 !px-3 text-sm inline-flex items-center gap-1" onClick={() => setSub(k)}>{l}{p && !pro && <Lock size={12} aria-label="Réservé à une offre supérieure" />}</button>)}</div>
+    </TabMenu>
     {st.data && <Note>{st.data.disclaimer}</Note>}<Err e={st.error} />
     {sub === "fx" && <FxPanel onSources={() => setSub("src")} />}
     {sub === "eco" && <EcoPanel st={st.data} onSources={() => setSub("src")} />}

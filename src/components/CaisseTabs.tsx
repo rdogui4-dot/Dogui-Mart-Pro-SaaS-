@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 import { Link } from "@tanstack/react-router";
 import { useSession } from "@/lib/session";
 import { planAllows } from "@/domain/features";
@@ -16,8 +17,10 @@ export function CaisseTabs({ current }: { current: "/pos" | "/ventes" | "/caisse
   ].filter((t) => t.on);
   if (tabs.length < 2) return null;
   return (
-    <nav aria-label="Écrans de la caisse" className="scroll-x">
+    <TabMenu>
+      <nav aria-label="Écrans de la caisse" className="scroll-x">
       {tabs.map((t) => <Link key={t.to} to={t.to} className="chip max-sm:!min-h-9 max-sm:!py-1 max-sm:!px-3 max-sm:text-sm" aria-current={current === t.to}>{t.label}</Link>)}
     </nav>
+    </TabMenu>
   );
 }

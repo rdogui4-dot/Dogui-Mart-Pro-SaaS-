@@ -1,3 +1,4 @@
+import { TabMenu } from "@/components/TabMenu";
 import { backend } from "@/lib/backend";
 import { serialUnitsOf } from "@/domain/tracking";
 import { useState, type ReactNode } from "react";
@@ -88,7 +89,9 @@ export function FournisseursPage() {
       <KpiTile icon={Receipt} tint="rose" label="Factures à payer" loading={month.isLoading} value={m ? formatFcfa(m.invoices.toPay) : "—"} sub={m ? `${m.invoices.toPayCount} facture(s)${m.invoices.overdueCount ? ` · ${m.invoices.overdueCount} échue(s)` : ""}` : undefined} />
     </KpiRow>}
     {month.error && <Err e={month.error} />}
+    <TabMenu>
     <PillTabs idBase="achats" label="Sections des achats" value={cur} onChange={setTab} items={tabs} />
+    </TabMenu>
     <TabPanel idBase="achats" active={cur}>
       {cur === "po" && <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <Panel title="Commandes d'achat"><Orders onOpen={open} close={close} refresh={refresh} cfg={cfg.data} manager={manager} /></Panel>

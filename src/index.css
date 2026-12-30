@@ -186,3 +186,10 @@ aside[aria-label="Espaces"] :focus-visible { outline-color: #ffffff; } /* anneau
 .dmp-logo-dark { display: none; border-radius: .75rem; }
 [data-theme="dark"] .dmp-logo-light { display: none; }
 [data-theme="dark"] .dmp-logo-dark { display: block; }
+
+/* Liste déroulante des sections au téléphone (TabMenu). */
+@media (max-width: 767px) {
+  .tabmenu-list { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--surface); box-shadow: var(--shadow-card); }
+  .tabmenu-list [role="tablist"], .tabmenu-list nav { display: flex; flex-direction: column; flex-wrap: nowrap; overflow: visible; gap: 0.25rem; margin: 0; padding: 0; }
+  .tabmenu-list [role="tab"], .tabmenu-list nav a, .tabmenu-list nav button, .tabmenu-list [role="tablist"] a { width: 100%; justify-content: flex-start; text-align: left; min-height: 2.75rem; border-radius: 0.5rem; transform: none; box-shadow: none; }
+}
