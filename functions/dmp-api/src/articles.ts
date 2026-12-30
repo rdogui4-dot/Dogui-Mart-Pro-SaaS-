@@ -191,6 +191,7 @@ export const MAGIC: { mime: string; ext: string; ok: (b: Uint8Array) => boolean 
 
 /** Photo d'un article : `data` = image compressée en base64 (le client la réduit avant l'envoi) ; `data: null` retire la photo.
  *  Le fichier reçoit les mêmes droits de lecture que la ligne de l'article (propriétaire + employés de la boutique). */
+export const imageKind = (bytes: Uint8Array) => MAGIC.find((m) => m.ok(bytes));
 export async function setArticleImage(store: Store, ctx: Ctx, b: { id: string; variantId?: string; mime?: string; data: string | null }) {
   needModule(ctx, "stock"); await needFeature(store, ctx, "articles");
   const prod = must(await store.get("products", b.id)); if (!mine(ctx, prod)) throw new HttpError(403, "Accès refusé");

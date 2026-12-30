@@ -574,3 +574,13 @@ describe("numéro automatique dès la facture de réception (lot Z)", () => {
     await ok(call("ger", "purch.invoice.confirm", { id: x!.$id, ref: "FA-9", total: 3_300 })); await err(call("ger", "purch.invoice.confirm", { id: y!.$id, ref: "fa-9", total: 1_700 }), 409, "DOUBLON_FACTURE");
   });
 });
+
+describe("article abîmé renvoyé au fournisseur", () => {
+  it("la réception d'origine est proposée ; le retour ouvre une réclamation, pas une perte", async () => {
+    const po = await validatedPo(); const receiptId = await recOk(po, [{ productId: P1, received: 10, accepted: 10 }]);
+    const found = await ok(call("ger", "damaged.receipts", { productId: P1, variantId: "" }));
+    expect(found.items).toHaveLength(1); expect(found.items[0]).toMatchObject({ id: receiptId, accepted: 10, supplier: "Grossiste Central" });
+    await ok(call("ger", "purch.return", { receiptId: found.items[0].id, returnKey: rid().slice(0, 16), reason: "Sac déchiré", lines: [{ productId: P1, qty: "2" }] }));
+    expect(st.rows("purchase_claims").filter((c) => c.kind === "return")).toHaveLength(1); expect(st.rows("stock_moves").filter((m) => m.kind === "loss")).toHaveLength(0);
+  });
+});

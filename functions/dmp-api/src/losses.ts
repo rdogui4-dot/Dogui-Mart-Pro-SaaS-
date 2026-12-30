@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { DEFAULT_OWNER_THRESHOLD, isMotif, motifLabel } from "../../../src/domain/losses";
 import { fromScaled, qtyFor, scaleOf, scaledInt } from "../../../src/domain/quantity";
 import { trackingOf } from "../../../src/domain/tracking";
-import { needFeature } from "./articles";
+import { imageKind, MAX_IMAGE_BYTES, needFeature } from "./articles";
+import { readRoles } from "./permissions";
 import { stockScaled, stockScaledVariant } from "./checkout";
 import { rightsOf } from "./pos-pro";
 import { lotsWithStock } from "./tracking";
@@ -20,7 +21,7 @@ const newId = () => crypto.randomUUID().replace(/-/g, "").slice(0, 30);
 const json = <T>(raw: unknown, or: T): T => { try { return JSON.parse(String(raw)) as T; } catch { return or; } };
 const clean = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
 const STATES = ["loss.report", "loss.report.done", "loss.report.refused", "loss.report.cancelled"] as const;
-type Report = { productId: string; variantId: string; lotId: string; qty: number; motif: string; note: string; name: string; by: string; unitCost?: number; value?: number; reason?: string };
+type Report = { productId: string; variantId: string; lotId: string; qty: number; motif: string; note: string; name: string; by: string; photo?: string; unitCost?: number; value?: number; reason?: string };
 type Role = "owner" | "manager" | "delegate" | "none";
 
 async function gate(store: Store, ctx: Ctx) {
@@ -65,7 +66,18 @@ async function approve(store: Store, ctx: Ctx, row: Row, d: Report, role: Role) 
   await store.create("audit_log", newId(), ctx.tenantId, { ...scope(ctx), userId: ctx.userId, action: "loss.validate", detail: `${d.name} −${d.qty} (${motifLabel(d.motif)})` });
 }
 
-export async function declareLoss(store: Store, ctx: Ctx, b: { requestId?: string; productId?: string; variantId?: string; lotId?: string; qty?: unknown; motif?: unknown; note?: unknown }) {
+/** Même contrôle que les photos d'articles : le contenu fait foi, taille limitée, lisible dans la boutique seulement. */
+async function savePhoto(store: Store, ctx: Ctx, product: Row, reportId: string, data: unknown): Promise<string> {
+  if (typeof data !== "string" || !/^[A-Za-z0-9+/]+=*$/.test(data)) throw new HttpError(400, "Photo invalide");
+  const bytes = new Uint8Array(Buffer.from(data, "base64"));
+  if (bytes.length < 100 || bytes.length > MAX_IMAGE_BYTES) throw new HttpError(413, "Photo trop lourde (450 Ko maximum)");
+  const kind = imageKind(bytes); if (!kind) throw new HttpError(400, "Format de photo non pris en charge (JPEG, PNG ou WebP)");
+  const fileId = newId();
+  await store.putFile(fileId, bytes, `${reportId}.${kind.ext}`, kind.mime, readRoles("products", ctx.tenantId, product as Record<string, unknown>, product.$id));
+  return fileId;
+}
+
+export async function declareLoss(store: Store, ctx: Ctx, b: { requestId?: string; productId?: string; variantId?: string; lotId?: string; qty?: unknown; motif?: unknown; note?: unknown; photo?: unknown }) {
   await gate(store, ctx);
   const rid = String(b.requestId ?? "").replace(/[^A-Za-z0-9]/g, ""); if (rid.length < 8) throw new HttpError(400, "Demande invalide");
   if (!isMotif(b.motif)) throw new HttpError(400, "Choisissez le motif");
@@ -75,8 +87,9 @@ export async function declareLoss(store: Store, ctx: Ctx, b: { requestId?: strin
   let scaled: number; try { scaled = scaledInt(qtyFor(b.qty as string, t.scale), t.scale); } catch (e) { throw new HttpError(400, `Quantité : ${(e as Error).message}`); }
   if (!(scaled > 0)) throw new HttpError(400, "Quantité invalide");
   if (scaled > t.stock) throw new HttpError(409, `Stock insuffisant : ${fromScaled(t.stock, t.scale)} disponible(s)`);
+  const photo = b.photo ? await savePhoto(store, ctx, t.p, id, b.photo) : "";
   const who = await store.get("staff", ctx.userId);
-  const d: Report = { productId: t.p.$id, variantId: t.v?.$id ?? "", lotId: t.lot?.$id ?? "", qty: fromScaled(scaled, t.scale), motif: b.motif, note: clean(b.note), name: t.name, by: who && who.tenantId === ctx.tenantId ? String(who.name) : "Propriétaire" };
+  const d: Report = { productId: t.p.$id, variantId: t.v?.$id ?? "", lotId: t.lot?.$id ?? "", qty: fromScaled(scaled, t.scale), motif: b.motif, note: clean(b.note), name: t.name, by: who && who.tenantId === ctx.tenantId ? String(who.name) : "Propriétaire", ...(photo ? { photo } : {}) };
   const data = { ...scope(ctx), userId: ctx.userId, action: "loss.report", detail: JSON.stringify(d) };
   await store.create("audit_log", id, ctx.tenantId, data);
   const role = await lossRole(store, ctx);
@@ -119,7 +132,7 @@ export async function listLosses(store: Store, ctx: Ctx) {
   const items = rows.flatMap((r) => {
     const d = json<Report | null>(r.detail, null); const at = String(r.$createdAt ?? ""); if (!d || (at && at < since && r.action !== "loss.report") || (!can && r.userId !== ctx.userId)) return [];
     const status = r.action === "loss.report" ? "pending" : String(r.action).slice("loss.report.".length);
-    return [{ id: r.$id, status, at, name: d.name, qty: d.qty, motif: motifLabel(d.motif), note: d.note, by: d.by, reason: d.reason ?? "", ...(can && d.value !== undefined ? { value: d.value } : {}) }];
+    return [{ id: r.$id, status, at, name: d.name, qty: d.qty, motif: motifLabel(d.motif), note: d.note, by: d.by, reason: d.reason ?? "", photo: d.photo ?? "", ...(can && d.value !== undefined ? { value: d.value } : {}) }];
   }).sort((a, z) => z.at.localeCompare(a.at));
   return { items: items.slice(0, 200), canValidate: can, threshold: can ? await ownerThreshold(store, ctx) : null };
 }

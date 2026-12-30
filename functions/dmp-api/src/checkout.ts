@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { damagedLeft, damagedRecord, soldId } from "./damaged";
 import { markdownDiscount } from "../../../src/domain/markdown";
 import { markdownHistory, pctAt, recentMaxPct } from "./markdown";
 import { salePrice } from "../../../src/domain/price-at-sale";
@@ -28,7 +29,7 @@ type PromoPart = { id: string; name: string; code?: string; kind: string; value:
 type PromoSnap = PromoPart;
 export type CheckoutInput = {
   clientId: string; soldAt?: string; customerId?: string; redeemPoints?: number;
-  lines: { productId: string; variantId?: string; qty: number | string; unit?: string; discountPct?: number; serials?: unknown; serialQtys?: unknown; /** prix de base affiché à la caisse au moment de la vente */ seenPrice?: number; /** remise de démarque affichée à la caisse (FCFA) */ seenMarkdown?: number }[];
+  lines: { productId: string; variantId?: string; qty: number | string; unit?: string; discountPct?: number; serials?: unknown; serialQtys?: unknown; /** prix de base affiché à la caisse au moment de la vente */ seenPrice?: number; /** remise de démarque affichée à la caisse (FCFA) */ seenMarkdown?: number; /** fiche d'article abîmé vendu à prix réduit */ damaged?: string }[];
   payments: (Payment & { linkId?: string; reference?: string })[];
   /** Aperçu : calcule prix, promotions et total comme une vraie vente, sans rien écrire. */ dryRun?: boolean; /** Coupon saisi à la caisse (Pro). */ couponCode?: string; /** Approbations hiérarchiques accordées (Pro) : remise manuelle, marge sous le seuil. */ approvals?: { discount?: string; margin?: string };
 };
@@ -97,7 +98,7 @@ export async function checkout(store: Store, ctx: Ctx, input: CheckoutInput) {
   let tiered: boolean | undefined; // tarifs avancés : fonction Pro (retour en Business : on repasse au prix de base)
 
   // 1) Prix et stock vérifiés en base
-  const lines: (CartLine & { markdown?: number; unitCost?: number; unit?: string; unitQty?: number; factor?: number; variantId?: string; priceSource?: string; priceRuleId?: string; basePrice?: number; lots?: { lotId: string; lotNo: string; qty: number }[]; serials?: string[]; serialQtys?: number[]; serialSeqs?: number[]; components?: { productId: string; variantId?: string; name: string; qty: number; perBundle: number; unitCost: number; lots?: { lotId: string; lotNo: string; qty: number }[]; serials?: string[]; serialQtys?: number[]; serialSeqs?: number[] }[]; promo?: PromoSnap; promos?: PromoPart[]; couponRef?: { id: string; code: string }; baseAmount?: number })[] = [];
+  const lines: (CartLine & { damaged?: string; markdown?: number; unitCost?: number; unit?: string; unitQty?: number; factor?: number; variantId?: string; priceSource?: string; priceRuleId?: string; basePrice?: number; lots?: { lotId: string; lotNo: string; qty: number }[]; serials?: string[]; serialQtys?: number[]; serialSeqs?: number[]; components?: { productId: string; variantId?: string; name: string; qty: number; perBundle: number; unitCost: number; lots?: { lotId: string; lotNo: string; qty: number }[]; serials?: string[]; serialQtys?: number[]; serialSeqs?: number[] }[]; promo?: PromoSnap; promos?: PromoPart[]; couponRef?: { id: string; code: string }; baseAmount?: number })[] = [];
   const pcat = new Map<string, string>(); const psku = new Map<string, string>(); const scales = new Map<string, number>(); const seenKeys = new Set<string>();
   let packagingOk: boolean | undefined; let promoOn: boolean | undefined;
   const slotKeys = new Map<string, number>(); const demand = new Map<string, number>(); const takenSerials = new Map<string, number>(); let bundlesOk: boolean | undefined;
@@ -220,7 +221,7 @@ export async function checkout(store: Store, ctx: Ctx, input: CheckoutInput) {
         unitQty = qtyFor(l.qty, 3); factor = Number(u.factor); qty = convertQty(unitQty, factor, scale);
       } else qty = qtyFor(l.qty, scale);
     } catch (e) { if (e instanceof HttpError) throw e; throw new HttpError(400, `${p.name} : ${(e as Error).message}`); }
-    const key = `${p.$id}|${soldUnit}|${variantId}`; if (seenKeys.has(key)) throw new HttpError(400, `Ligne en double : ${p.name}`); seenKeys.add(key);
+    const key = `${p.$id}|${soldUnit}|${variantId}${l.damaged ? `|${l.damaged}` : ""}`; if (seenKeys.has(key)) throw new HttpError(400, `Ligne en double : ${p.name}`); seenKeys.add(key);
     const al = await allocate(p, v, variantId, qty, scale, prevLines[li], l.serials, l.serialQtys, soldUnit);
     const lots = al.lots, serials = al.serials, serialQtys = al.serialQtys, serialSeqs = al.serialSeqs, trackedCost = al.trackedCost;
     // Remise > 0 réservée aux managers
@@ -243,7 +244,16 @@ export async function checkout(store: Store, ctx: Ctx, input: CheckoutInput) {
       markdown = Math.round(seen);
       if (markdown > 0 && discountPct > 0) throw new HttpError(400, `${p.name} est déjà démarqué : pas de remise en plus`);
     }
-    lines.push({ ...(markdown > 0 ? { markdown, baseAmount: price.amount } : {}), productId: p.$id, name: v ? `${p.name} — ${v.label}` : p.name, unitPrice: price.unitPrice, amount: price.amount - markdown, qty, ...(v ? { variantId: v.$id } : {}), discountPct, ...(cost > 0 ? { unitCost: cost } : {}), ...(soldUnit ? { unit: soldUnit, unitQty, factor } : {}), ...(lots?.length ? { lots: lots.map((x) => ({ lotId: x.lotId, lotNo: x.lotNo, qty: x.qty })) } : {}), ...(serials?.length ? { serials, serialQtys, serialSeqs } : {}), ...(price.source !== "base" ? { priceSource: price.source, priceRuleId: price.ruleId, basePrice: Number((v ?? p).price) } : {}) });
+    // Article abîmé : prix fixé sur sa fiche ; vente hors ligne acceptée si la fiche était ouverte à l'heure de la vente.
+    let damaged = "";
+    if (!existing && l.damaged) {
+      const d = await damagedRecord(store, ctx, String(l.damaged));
+      if (!d || d.productId !== p.$id || d.variantId !== (v?.$id ?? "") || soldUnit || lots?.length || serials?.length || d.at > soldAt || (d.closedAt && d.closedAt < soldAt)) throw new HttpError(409, `${p.name} : ce prix abîmé n'est plus disponible`);
+      const left = await damagedLeft(store, ctx, d); if (qty > left) throw new HttpError(409, `${p.name} : plus que ${left} exemplaire(s) abîmé(s)`);
+      if (discountPct > 0) throw new HttpError(400, `${p.name} est vendu à prix abîmé : pas de remise en plus`);
+      damaged = d.$id; markdown = Math.max(0, price.amount - Math.round(d.price * qty));
+    }
+    lines.push({ ...(damaged ? { damaged } : {}), ...(markdown > 0 ? { markdown, baseAmount: price.amount } : {}), productId: p.$id, name: v ? `${p.name} — ${v.label}` : p.name, unitPrice: price.unitPrice, amount: price.amount - markdown, qty, ...(v ? { variantId: v.$id } : {}), discountPct, ...(cost > 0 ? { unitCost: cost } : {}), ...(soldUnit ? { unit: soldUnit, unitQty, factor } : {}), ...(lots?.length ? { lots: lots.map((x) => ({ lotId: x.lotId, lotNo: x.lotNo, qty: x.qty })) } : {}), ...(serials?.length ? { serials, serialQtys, serialSeqs } : {}), ...(price.source !== "base" ? { priceSource: price.source, priceRuleId: price.ruleId, basePrice: Number((v ?? p).price) } : {}) });
   }
   // Promotions : calculées ICI, à la date de la vente, par le moteur partagé (Business : remises simples ; Pro : familles avancées, cumul, coupon, ciblage, budgets).
   // Jamais cumulées avec un prix de tarification spécial ni une remise manuelle. Une reprise réutilise l'instantané déjà figé dans la vente : une vente confirmée n'est jamais recalculée.
@@ -252,7 +262,7 @@ export async function checkout(store: Store, ctx: Ctx, input: CheckoutInput) {
   let promoDecisions: Decision[] = []; let promoNotes: string[] = []; let couponInfo: (CouponCheck & { coupon?: Record<string, unknown> & { $id: string } }) | undefined; const promoById = new Map<string, Promo>(); let couponRef: { id: string; code: string } | undefined; let promoPro = false;
   const metaOf = (pr: Record<string, unknown> | null | undefined, id: string, code?: string, storeBudget?: number) => ({ id, usageLimit: pr?.usageLimit == null ? undefined : Number(pr.usageLimit), usageCount: Number(pr?.usageCount ?? 0), code, budget: pr?.budget == null ? undefined : Number(pr.budget), storeBudget });
   if (existing) {
-    for (const [i, l] of lines.entries()) { const md = prevLines[i] as { markdown?: number; baseAmount?: number; amount?: number } | undefined; if (md?.markdown) { l.markdown = md.markdown; l.baseAmount = md.baseAmount; l.amount = md.amount; } }
+    for (const [i, l] of lines.entries()) { const md = prevLines[i] as { damaged?: string; markdown?: number; baseAmount?: number; amount?: number } | undefined; if (md?.damaged) l.damaged = md.damaged; if (md?.markdown) { l.markdown = md.markdown; l.baseAmount = md.baseAmount; l.amount = md.amount; } }
     for (const [i, l] of lines.entries()) { const pr = (prevLines[i] as { promo?: PromoSnap; promos?: PromoPart[]; couponRef?: { id: string; code: string }; baseAmount?: number; amount?: number } | undefined); if (pr?.promo) { l.promo = pr.promo; l.promos = pr.promos ?? [pr.promo]; l.baseAmount = pr.baseAmount; l.amount = pr.amount; if (pr.couponRef) couponRef = pr.couponRef; } }
     const by = new Map<string, Applied>();
     for (const [i, l] of lines.entries()) for (const pt of l.promos ?? []) { const a = by.get(pt.id) ?? { promoId: pt.id, name: pt.name, ...(pt.code ? { code: pt.code } : {}), family: (pt.family ?? "simple") as Applied["family"], discount: 0, lineIndexes: [] }; a.discount += pt.discount; a.lineIndexes.push(i); by.set(pt.id, a); }
@@ -262,7 +272,7 @@ export async function checkout(store: Store, ctx: Ctx, input: CheckoutInput) {
     const planId = (await entitlementOf(store, ctx.tenantId)).plan.id; promoOn ??= planAllows(planId, "promotions"); promoPro = planAllows(planId, "promotionsPro");
     if (input.couponCode && !promoPro) throw new HttpError(402, "Les coupons sont réservés à la formule Pro.");
     if (promoOn) {
-      const ev = await evaluateForSale(store, ctx, lines.map((l, i) => ({ index: i, productId: l.productId, keys: [...(l.variantId ? [l.variantId] : []), ...(psku.get(l.productId) ? [`sku:${psku.get(l.productId)}`] : [])], category: pcat.get(l.productId), qty: l.qty, baseAmount: Number(l.amount ?? Math.round(l.unitPrice * l.qty)), unitCost: l.unitCost, eligible: !l.markdown && !(Number(l.discountPct ?? 0) > 0) && (!l.priceSource || l.priceSource === "base") })), { customerId: customer?.$id, now: new Date(soldAt), couponCode: input.couponCode, pro: promoPro });
+      const ev = await evaluateForSale(store, ctx, lines.map((l, i) => ({ index: i, productId: l.productId, keys: [...(l.variantId ? [l.variantId] : []), ...(psku.get(l.productId) ? [`sku:${psku.get(l.productId)}`] : [])], category: pcat.get(l.productId), qty: l.qty, baseAmount: Number(l.amount ?? Math.round(l.unitPrice * l.qty)), unitCost: l.unitCost, eligible: !l.markdown && !l.damaged && !(Number(l.discountPct ?? 0) > 0) && (!l.priceSource || l.priceSource === "base") })), { customerId: customer?.$id, now: new Date(soldAt), couponCode: input.couponCode, pro: promoPro });
       couponInfo = ev.coupon; for (const p of ev.promos) promoById.set(p.id, p);
       if (input.couponCode && ev.coupon && !ev.coupon.ok && !input.dryRun) { await logInvalidCoupon(store, ctx, ev.coupon, customer?.$id); throw new HttpError(409, ev.coupon.message); }
       for (const r of ev.lines) if (r.discount > 0 && r.parts.length) { const l = lines[r.index]!; const base = Number(l.amount ?? Math.round(l.unitPrice * l.qty)); l.baseAmount = base; l.amount = base - r.discount;
@@ -276,7 +286,7 @@ export async function checkout(store: Store, ctx: Ctx, input: CheckoutInput) {
   // Protection des marges (Pro) : marge de chaque ligne sur le coût figé, au prix FINAL (promotions et remises comprises)
   const shopRow = await store.get("shops", ctx.shopId.slice(0, 36)); const minMargin = Math.max(0, Math.min(100, Number(shopRow?.minMarginPct ?? 0)));
   const margins = lines.map((l, index) => { const amount = lineTotal(l); const cost = l.unitCost ? Math.round(l.unitCost * l.qty) : null; const pct = cost !== null && amount > 0 ? Math.round(((amount - cost) / amount) * 1000) / 10 : null;
-    const level = cost === null || l.markdown ? null : amount <= 0 || amount < cost ? "below_cost" as const : minMargin > 0 && pct !== null && pct < minMargin ? "low_margin" as const : null; return { index, name: l.name, amount, cost, marginPct: pct, level }; });
+    const level = cost === null || l.markdown || l.damaged ? null : amount <= 0 || amount < cost ? "below_cost" as const : minMargin > 0 && pct !== null && pct < minMargin ? "low_margin" as const : null; return { index, name: l.name, amount, cost, marginPct: pct, level }; });
   const marginAlerts = margins.filter((m) => m.level).map((m) => ({ index: m.index, name: m.name, level: m.level!, marginPct: m.marginPct, amount: m.amount, cost: m.cost!, thresholdPct: minMargin }));
   if (proPos && marginAlerts.length && !(await hasRight(store, ctx, "approve"))) needs.margin = true;
   const knownCost = margins.filter((m) => m.cost !== null); const estMargin = knownCost.reduce((a, m) => a + m.amount - m.cost!, 0);
@@ -423,6 +433,7 @@ export async function checkout(store: Store, ctx: Ctx, input: CheckoutInput) {
     for (const l of links) await wu("payment_links", l.$id as string, { saleId });
     if (!batchMode) await store.update("sales", saleId, { status: "paid" });
   }
+  for (const l of lines) if (l.damaged) await wc("audit_log", soldId(saleId, l.damaged), { tenantId: ctx.tenantId, shopId: ctx.shopId, userId: ctx.userId, action: "damaged.sold", detail: JSON.stringify({ id: l.damaged, qty: l.qty }) });
   await wc("audit_log", `${base}_a`, { tenantId: ctx.tenantId, shopId: ctx.shopId, userId: ctx.userId, action: "sale.checkout", detail: `${number} ${total}` });
   const put = async (o: BatchOp) => { if (o.kind === "create") await wc(o.table, o.id, o.data); else if (o.kind === "update") await wu(o.table, o.id, o.data); };
   if (batchMode) for (const [k, n] of slotKeys) await wc("payment_refs", `sk${createHash("sha1").update(`${ctx.tenantId}|${k}|${n}`).digest("hex").slice(0, 28)}`, { tenantId: ctx.tenantId, shopId: ctx.shopId, saleId, method: "stock", reference: `${k}#${n}`.slice(0, 64), amount: 0 }); // une seule vente peut occuper un rang de stock : la perdante rejoue la lecture

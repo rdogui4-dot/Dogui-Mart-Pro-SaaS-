@@ -5,6 +5,9 @@ import { ModuleHeader, Segmented } from "@/components/kit";
 import { useSubscription } from "./subscription-core";
 import { planAllows } from "@/domain/features";
 import { Expiry, type Spoiled } from "./pertes-peremption";
+import { Damaged } from "./pertes-abimes";
+import { Thumb } from "@/components/ui";
+import { compressImage } from "@/lib/articles";
 import { api } from "@/lib/api";
 import { listAll, type Product, type VariantRow } from "@/lib/data";
 import { useSession } from "@/lib/session";
@@ -12,7 +15,7 @@ import { formatFcfa } from "@/domain/money";
 import { LOSS_MOTIFS } from "@/domain/losses";
 import { trackingOf } from "@/domain/tracking";
 
-type Item = { id: string; status: "pending" | "done" | "refused" | "cancelled"; at: string; name: string; qty: number; motif: string; note: string; by: string; reason: string; value?: number };
+type Item = { id: string; status: "pending" | "done" | "refused" | "cancelled"; at: string; name: string; qty: number; motif: string; note: string; by: string; reason: string; photo: string; value?: number };
 type Data = { items: Item[]; canValidate: boolean; threshold: number | null };
 type Lot = { $id: string; productId: string; variantId?: string; lotNo: string; expiresAt?: string };
 const STATUS = { pending: "À valider", done: "Validée", refused: "Refusée", cancelled: "Annulée" } as const;
@@ -24,7 +27,7 @@ export function PertesPage() {
   const products = useQuery({ queryKey: ["products-all", s.shopId], queryFn: () => listAll<Product>("products", s) });
   const variants = useQuery({ queryKey: ["variants-all-b", s.shopId], queryFn: () => listAll<VariantRow>("article_variants", s) });
   const [key, setKey] = useState(""); const [lotId, setLotId] = useState(""); const [qty, setQty] = useState(""); const [motif, setMotif] = useState(""); const [note, setNote] = useState(""); const [msg, setMsg] = useState("");
-  const request = useRef(rid()); const [tab, setTab] = useState<"pertes" | "peremption">("pertes");
+  const request = useRef(rid()); const [tab, setTab] = useState<"pertes" | "peremption" | "abimes">("pertes"); const [photo, setPhoto] = useState<File | null>(null); const photoInput = useRef<HTMLInputElement>(null);
   const lotsPlan = planAllows(useSubscription().data?.entitlement.plan.id, "lots");
   const spoil = (x: Spoiled) => { setKey(x.variantId || x.productId); setLotId(x.lotId); setQty(String(x.qty).replace(".", ",")); setMotif("perime"); setMsg(""); setTab("pertes"); };
   const choices = (products.data ?? []).filter((p) => !p.archived && !(p.kind === "bundle" && p.bundleMode !== "kit") && trackingOf(p) !== "serial").flatMap((p) => (p.hasVariants
@@ -35,8 +38,8 @@ export function PertesPage() {
   const mine = (lots.data ?? []).filter((l) => l.productId === chosen?.productId && (l.variantId ?? "") === (chosen?.variantId ?? ""));
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["losses", s.shopId] }); void qc.invalidateQueries({ queryKey: ["labels-stock", s.shopId] }); };
   const declare = useMutation({
-    mutationFn: () => api<{ status: string }>(s, "loss.declare", { requestId: request.current, productId: chosen!.productId, variantId: chosen!.variantId, lotId: chosen!.lot ? lotId : "", qty: qty.trim(), motif, note }),
-    onSuccess: (r) => { setMsg(r.status === "done" ? `Perte enregistrée : ${chosen!.name}.` : "Signalement envoyé : il attend la validation."); setKey(""); setLotId(""); setQty(""); setMotif(""); setNote(""); request.current = rid(); refresh(); },
+    mutationFn: async () => api<{ status: string }>(s, "loss.declare", { ...(photo ? { photo: await compressImage(photo) } : {}), requestId: request.current, productId: chosen!.productId, variantId: chosen!.variantId, lotId: chosen!.lot ? lotId : "", qty: qty.trim(), motif, note }),
+    onSuccess: (r) => { setMsg(r.status === "done" ? `Perte enregistrée : ${chosen!.name}.` : "Signalement envoyé : il attend la validation."); setKey(""); setLotId(""); setQty(""); setMotif(""); setNote(""); setPhoto(null); if (photoInput.current) photoInput.current.value = ""; request.current = rid(); refresh(); },
   });
   const pending = losses.data?.items.filter((i) => i.status === "pending") ?? []; const past = losses.data?.items.filter((i) => i.status !== "pending") ?? [];
   const can = losses.data?.canValidate ?? false;
@@ -44,8 +47,8 @@ export function PertesPage() {
     <div className="flex flex-col gap-4">
       <ModuleHeader icon={PackageX} title="Pertes" subtitle="Casse, périmés, avaries, dons" />
       {msg && <p className="text-sm text-ok" role="status">{msg}</p>}
-      {lotsPlan && losses.data?.canValidate && <Segmented label="Vue des pertes" value={tab} onChange={(v) => { setTab(v); setMsg(""); }} options={[["pertes", "Pertes"], ["peremption", "Péremption"]]} />}
-      {tab === "peremption" ? <Expiry onSpoiled={spoil} onDone={setMsg} /> : <>
+      {losses.data?.canValidate && <Segmented label="Vue des pertes" value={tab} onChange={(v) => { setTab(v); setMsg(""); }} options={lotsPlan ? [["pertes", "Pertes"], ["abimes", "Abîmés"], ["peremption", "Péremption"]] : [["pertes", "Pertes"], ["abimes", "Abîmés"]]} />}
+      {tab === "peremption" ? <Expiry onSpoiled={spoil} onDone={setMsg} /> : tab === "abimes" ? <Damaged choices={choices.filter((c) => !c.lot)} onDone={setMsg} onLoss={(c, n) => { setKey(c); setLotId(""); setQty(String(n).replace(".", ",")); setMotif("avarie"); setMsg(""); setTab("pertes"); }} /> : <>
       {losses.isError ? <p className="text-sm text-bad" role="alert">{(losses.error as Error).message}</p> : (
         <form className="card flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); setMsg(""); declare.mutate(); }}>
           <h2 className="font-semibold">Déclarer une perte</h2>
@@ -56,6 +59,7 @@ export function PertesPage() {
             <label className="flex flex-col gap-1 text-sm">Motif<select className="input" value={motif} onChange={(e) => setMotif(e.target.value)}><option value="">Choisir…</option>{LOSS_MOTIFS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>
           </div>
           <label className="flex flex-col gap-1 text-sm">Précision (facultatif)<input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          <label className="flex flex-col gap-1 text-sm">Photo (facultative)<input ref={photoInput} className="input" type="file" accept="image/*" capture="environment" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} /></label>
           {declare.isError && <p className="text-sm text-bad" role="alert">{(declare.error as Error).message}</p>}
           <button className="btn" disabled={declare.isPending || !chosen || !qty.trim() || !motif || (chosen.lot && !lotId)}>{can ? "Enregistrer la perte" : "Signaler la perte"}</button>
         </form>
@@ -83,6 +87,7 @@ function Loss({ item, can, onDone }: { item: Item; can: boolean; onDone: (text: 
     <article className="card flex flex-col gap-1">
       <div className="flex gap-2"><h3 className="font-semibold text-sm flex-1 min-w-0">{item.name} × {item.qty}</h3><span className={`text-xs font-semibold ${item.status === "pending" ? "text-warn" : "text-muted"}`}>{STATUS[item.status]}</span></div>
       <p className="text-sm">{item.motif}{item.note ? ` · ${item.note}` : ""}{item.value !== undefined ? ` · ${formatFcfa(item.value)} au coût` : ""}</p>
+      {item.photo && <Thumb id={item.photo} size={160} />}
       <p className="text-xs text-muted">{item.at ? `${new Date(item.at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })} · ` : ""}{item.by}{item.reason ? ` · ${item.reason}` : ""}</p>
       {decide.isError && <p className="text-sm text-bad" role="alert">{(decide.error as Error).message}</p>}
       {can && item.status === "pending" && !ask && <div className="flex flex-wrap gap-2 mt-1"><button type="button" className="btn" disabled={decide.isPending} onClick={() => decide.mutate("approve")}>Valider</button><button type="button" className="btn-ghost" onClick={() => setAsk("refuse")}>Refuser</button></div>}

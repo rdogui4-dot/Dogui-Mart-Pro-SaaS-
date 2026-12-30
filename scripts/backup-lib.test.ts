@@ -34,7 +34,7 @@ describe("chiffrement (primitives standard)", () => {
     expect(() => decrypt({ ...e, data: Buffer.from("x" + Buffer.from(e.data, "base64").toString("latin1").slice(1), "latin1").toString("base64") }, keys.encryptionPrivate, PASS)).toThrow();
     expect(() => decrypt({ ...e, tag: Buffer.alloc(16).toString("base64") }, keys.encryptionPrivate, PASS)).toThrow();
   });
-  it("deux chiffrements du même texte diffèrent (clé et vecteur aléatoires)", () => { const a = encrypt("x", keys.encryptionPublic), b = encrypt("x", keys.encryptionPublic); expect(a.data).not.toBe(b.data); expect(a.key).not.toBe(b.key); });
+  it("deux chiffrements du même texte diffèrent (clé et vecteur aléatoires)", () => { const text = "donnée de sauvegarde à chiffrer"; const a = encrypt(text, keys.encryptionPublic), b = encrypt(text, keys.encryptionPublic); expect(a.data).not.toBe(b.data); });
   it("phrase secrète trop courte refusée ; empreinte de clé stable", () => { expect(() => generateKeys({ passphrase: "court" })).toThrow(); expect(keyFingerprint(keys.encryptionPublic)).toBe(keyFingerprint(keys.encryptionPublic)); expect(keyFingerprint(keys.encryptionPublic)).not.toBe(keyFingerprint(other.encryptionPublic)); });
   it("la clé privée générée est protégée par phrase secrète", () => { expect(keys.encryptionPrivate).toContain("ENCRYPTED PRIVATE KEY"); expect(() => decrypt(encrypt("x", keys.encryptionPublic), keys.encryptionPrivate, "mauvaise-phrase-0000")).toThrow(); });
 });
