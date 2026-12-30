@@ -1,6 +1,6 @@
-# Module « Gestion Tarifaire » (demande, non commencé)
+# Module « Gestion Tarifaire » (demande validée, non commencé)
 
-Nom proposé, à confirmer. À commencer après le lot 5 du nouveau design, avec audit et plan avant tout code.
+Validé par le propriétaire : nom « Gestion Tarifaire », placement dans la famille « Administration » du menu, formules Business et Pro. À commencer après le lot 5 du nouveau design, avec audit et plan avant tout code.
 
 ## Objectif
 Éviter de vendre à perte ou avec une marge trop faible quand le coût d'un article change.
@@ -46,7 +46,7 @@ La Gestion Tarifaire ne modifie que le **prix de vente normal**. Elle ne crée, 
 Achats, Articles, variantes et conditionnements, Bundles, Caisse (paniers en attente, hors ligne), Promotions, Stock, Chiffres, Rapports, ICompta et FinI (signalements sans écriture automatique), Accueil, MASTER, Sécurité (journal).
 
 ## Autres protections
-Isolation par commerce ; chaque modification journalisée ; liste des étiquettes à réimprimer. Placement : famille « Articles et stock », formules Business et Pro (proposé).
+Isolation par commerce ; chaque modification journalisée ; liste des étiquettes à réimprimer. Placement : famille « Administration » ; formules Business et Pro.
 
 ## Étapes
 1. Détection, écran « À revoir », application confirmée, droits.
