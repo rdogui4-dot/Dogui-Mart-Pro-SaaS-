@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(f) && !/\.test\./.test(f) ? [p] : []; });
 describe("poids du premier affichage", () => {
   it("seule la page Réglages importe l'écran d'abonnement complet", () => {
-    const heavy = walk(join(__dirname)).filter((f) => /from "(@\/routes|\.)\/subscription"/.test(readFileSync(f, "utf8"))).map((f) => f.replace(/.*\/src\//, ""));
+    const heavy = walk(join(__dirname)).filter((f) => /from "(@\/routes|\.)\/subscription"/.test(readFileSync(f, "utf8"))).map((f) => f.replace(/\\/g, "/").replace(/.*\/src\//, ""));
     expect(heavy).toEqual(["routes/settings.tsx"]);
   });
   it("la partie légère n'importe pas la bibliothèque de QR code", () => { expect(readFileSync(join(__dirname, "routes/subscription-core.tsx"), "utf8")).not.toMatch(/qrcode/); });
