@@ -1,11 +1,11 @@
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Bell, ChevronDown, Home, LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, UserRound, WifiOff, type LucideIcon } from "lucide-react";
+import { BarChart3, Bell, Boxes, ChevronDown, Home, LayoutGrid, LogOut, PanelLeftClose, PanelLeftOpen, ShoppingCart, UserRound, WifiOff, type LucideIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { planAllows } from "@/domain/features";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useSession } from "@/lib/session";
-import { SPACES, activeModuleId, itemsOf, kitModulesFor, pageTitle, spaceOfPath, type KitModule } from "@/lib/nav";
+import { KIT_GROUPS, PINNED_MODULES, activeModuleId, kitModulesFor, pageTitle, type KitModule } from "@/lib/nav";
 import { pendingCount, rejectedSales, syncPending } from "@/lib/offline";
 import { SubscriptionBanner, useSubscription } from "@/routes/subscription-core";
 import { SyncBanner } from "@/routes/sync-local";
@@ -53,29 +53,26 @@ function LayoutInner() {
   }, []);
   const plan = sub.data?.entitlement.plan.id;
   const shopName = session?.shops.find((x) => x.id === session.shopId)?.name ?? "Dogui Mart Pro";
-  const current = spaceOfPath(path); const modules = kitModulesFor(session, plan); const activeId = activeModuleId(path, search);
+  const modules = kitModulesFor(session, plan); const activeId = activeModuleId(path, search);
   const [navPref, setNavPref] = usePersistedState(`dmp.pref.${session?.tenantId ?? "x"}.nav`, { collapsed: false }); const collapsed = navPref.collapsed;
   return (
     <div className="h-full flex flex-col md:flex-row pt-[env(safe-area-inset-top)]">
       {wide && <aside aria-label="Espaces" className={`d3-rail-w dmp-rail flex flex-col shrink-0 bg-nav text-nav-text overflow-y-auto overflow-x-hidden ${collapsed ? "w-[4.5rem]" : "w-72"}`}>
         <Link to="/accueil" className={`flex items-center py-3 text-white ${collapsed ? "justify-center px-2" : "px-3"}`}><RailBrand collapsed={collapsed} /><span className="sr-only">Accueil</span></Link>
         {!collapsed && <ShopCard name={shopName} online={online} pending={pending} />}
-        <nav key={collapsed ? "rail" : "full"} aria-label="Navigation principale" className={`d3-unfold-x flex flex-col gap-1 ${collapsed ? "items-center p-2" : "p-3 min-w-[18rem]"}`}>
-          {!collapsed && <p className="dmp-nav-label" aria-hidden="true">Menu</p>}
-          {modules.map((m) => <ModuleLink key={m.id} m={m} active={activeId === m.id} collapsed={collapsed} />)}
-        </nav>
+        <SidebarNav modules={modules} activeId={activeId} collapsed={collapsed} />
         <button type="button" className={`mt-auto flex items-center gap-2 border-t border-nav-line text-nav-muted hover:text-white hover:bg-nav-hover text-sm min-h-12 ${collapsed ? "justify-center" : "px-4"}`} aria-expanded={!collapsed} aria-label={collapsed ? "Déplier le menu" : "Replier le menu"} onClick={() => setNavPref({ collapsed: !collapsed })}>{collapsed ? <PanelLeftOpen size={18} /> : <><PanelLeftClose size={18} />Réduire le menu</>}</button>
       </aside>}
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="flex items-center gap-1.5 sm:gap-2 md:gap-3 px-3 md:px-5 py-2 border-b border-line bg-surface">
           {!wide && <Link to="/accueil" aria-label="Accueil" className="p-1.5 -m-1.5 shrink-0"><LogoMark size={34} /></Link>}
-          <div className="flex-1 min-w-0">{wide ? <Breadcrumb path={path} session={session} plan={plan} /> : <span className="font-semibold truncate block">{session && session.shops.length > 1 ? "" : shopName}</span>}</div>
+          <div className="flex-1 min-w-0">{wide ? <Breadcrumb path={path} session={session} plan={plan} /> : session && session.shops.length > 1 ? null : <><span className="font-semibold truncate block leading-tight">{shopName}</span>{online && !pending && <span className="text-xs text-muted flex items-center gap-1"><span aria-hidden="true" className="size-2 rounded-full bg-[var(--ok)]" />En ligne</span>}</>}</div>
           {session && session.shops.length > 1 && <label className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface px-3 min-h-10 text-sm shadow-[var(--shadow-card)] min-w-0"><span className="hidden lg:inline text-soft whitespace-nowrap">Boutique :</span><select aria-label="Boutique" className="bg-transparent font-semibold outline-none max-w-[9rem] md:max-w-[14rem] truncate" value={session.shopId} onChange={(e) => switchShop(e.target.value)}>{session.shops.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
           <NetStatus online={online} pending={pending} />
           {rejected > 0 && <Link to="/plus" className="text-xs rounded-full bg-bad-bg text-bad border border-bad/40 px-3 py-1 whitespace-nowrap">{rejected} vente{rejected > 1 ? "s" : ""} à vérifier</Link>}
           {session && <SearchButton session={session} plan={plan} />}
           {session && <AlertsBell plan={plan} />}
-          <HelpButton />
+          {wide && <HelpButton />}
           {!wide && can(session, "settings") && <MasterButton />}
           {session && <ProfileMenu name={session.name} role={session.role} wide={wide} onLogout={() => void logout()} />}
         </header>
@@ -96,21 +93,47 @@ function LayoutInner() {
     </div>
   );
   function BottomNav() {
+    const has = (id: string) => modules.some((m) => m.id === id);
+    const isStock = ["articles", "stock", "count"].includes(activeId ?? ""); const isSell = activeId === "pos"; const isFigures = path === "/activite" || path === "/pilotage";
+    const isHome = path.startsWith("/accueil");
     return (
-      <nav aria-label="Navigation" className="fixed bottom-0 inset-x-0 bg-surface border-t border-line grid grid-cols-5 pb-[env(safe-area-inset-bottom)]">
-        <NavLink to="/accueil" label="Accueil" icon={Home} active={path.startsWith("/accueil")} />
-        {PHONE_SPACES.map((id) => { const sp = SPACES.find((x) => x.id === id)!; return <NavLink key={id} to={`/espace/${id}`} label={sp.label} icon={sp.icon} active={current?.id === id || path === `/espace/${id}`} disabled={itemsOf(sp, session, plan).length === 0} />; })}
-        <NavLink to="/plus" label="Plus" icon={MoreHorizontal} active={path === "/plus" || (!!current && !PHONE_SPACES.includes(current.id)) || (path.startsWith("/espace/") && !PHONE_SPACES.some((id) => path === `/espace/${id}`))} />
+      <nav aria-label="Navigation" className="fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line grid grid-cols-5 items-center pb-[env(safe-area-inset-bottom)]">
+        <NavLink to="/accueil" label="Accueil" icon={Home} active={isHome} />
+        <NavLink to="/stock" label="Stock" icon={Boxes} active={isStock} disabled={!has("stock")} />
+        <NavLink to="/pos" label="Vendre" icon={ShoppingCart} active={isSell} disabled={!has("pos")} primary />
+        <NavLink to="/activite" label="Chiffres" icon={BarChart3} active={isFigures} disabled={!can(session, "reports")} />
+        <NavLink to="/plus" label="Menu" icon={LayoutGrid} active={!isHome && !isStock && !isSell && !isFigures} />
       </nav>
     );
   }
 }
 
-const PHONE_SPACES = ["vendre", "stock", "piloter"];
+/** Barre du bas. « Vendre » est l'action principale : pastille orange à coin coupé (signature de la charte), sans déborder de la barre pour ne rien recouvrir. */
+function NavLink({ to, label, icon: I, active, disabled, primary }: { to: string; label: string; icon: LucideIcon; active: boolean; disabled?: boolean; primary?: boolean }) {
+  const shape = primary ? "dmp-tag mx-1.5 my-1 py-1.5 bg-gold text-gold-ink font-bold" : "py-2";
+  if (disabled) return <span role="link" aria-disabled="true" title="Aucun accès avec votre profil" className={`flex flex-col items-center gap-0.5 text-xs opacity-50 ${shape} ${primary ? "" : "text-muted"}`}><I size={22} />{label}</span>;
+  return <Link to={to} aria-current={active ? "page" : undefined} className={`flex flex-col items-center gap-0.5 text-xs ${shape} ${primary ? "" : active ? "text-accent-text font-semibold" : "text-muted"}`}><I size={22} />{label}</Link>;
+}
 
-function NavLink({ to, label, icon: I, active, disabled }: { to: string; label: string; icon: LucideIcon; active: boolean; disabled?: boolean }) {
-  if (disabled) return <span role="link" aria-disabled="true" title="Aucun accès à cet espace avec votre profil" className="flex flex-col items-center gap-0.5 py-2 text-xs text-muted opacity-50"><I size={22} />{label}</span>;
-  return <Link to={to} aria-current={active ? "page" : undefined} className={`flex flex-col items-center gap-0.5 py-2 text-xs ${active ? "text-accent-text font-semibold" : "text-muted"}`}><I size={22} />{label}</Link>;
+/** Barre latérale : « Encaisser » en tête, puis les modules. Dépliée : par famille, seule la famille de la page courante est ouverte ; repliée : toutes les icônes. */
+function SidebarNav({ modules, activeId, collapsed }: { modules: KitModule[]; activeId: string | undefined; collapsed: boolean }) {
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const byId = (ids: string[]) => ids.flatMap((id) => modules.find((m) => m.id === id) ?? []);
+  const link = (m: KitModule) => <ModuleLink key={m.id} m={m} active={activeId === m.id} collapsed={collapsed} />;
+  const groups = KIT_GROUPS.map((g) => ({ ...g, items: byId(g.modules) })).filter((g) => g.items.length);
+  return <>
+    {modules.some((m) => m.id === "pos") && <Link to="/pos" className={`dmp-tag flex items-center justify-center gap-2 shrink-0 bg-gold text-gold-ink font-bold hover:bg-[var(--gold-hover)] ${collapsed ? "mx-auto w-11 h-11" : "mx-3 min-h-12"}`} {...(collapsed ? { "aria-label": "Encaisser", title: "Encaisser" } : {})}><ShoppingCart size={19} aria-hidden="true" />{!collapsed && "Encaisser"}</Link>}
+    <nav key={collapsed ? "rail" : "full"} aria-label="Navigation principale" className={`d3-unfold-x flex flex-col gap-1 ${collapsed ? "items-center p-2" : "p-3 min-w-[18rem]"}`}>
+      {byId(PINNED_MODULES).map(link)}
+      {collapsed ? groups.flatMap((g) => g.items).map(link) : groups.map((g) => {
+        const isOpen = open[g.id] ?? g.items.some((m) => m.id === activeId);
+        return <div key={g.id} className="flex flex-col gap-1">
+          <button type="button" className="flex items-center justify-between gap-2 rounded-xl px-3 min-h-11 w-full text-left text-nav-muted hover:text-white hover:bg-nav-hover font-semibold" aria-expanded={isOpen} onClick={() => setOpen({ ...open, [g.id]: !isOpen })}>{g.label}<ChevronDown size={16} aria-hidden="true" className={`shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} /></button>
+          {isOpen && g.items.map(link)}
+        </div>;
+      })}
+    </nav>
+  </>;
 }
 
 /** Entrée de module (kit) : actif en or, MASTER DOGUI distingué (anneau or, symbole cerveau) ; replié : icône seule avec nom accessible. */

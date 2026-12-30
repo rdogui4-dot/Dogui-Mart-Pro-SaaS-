@@ -73,6 +73,16 @@ export const KIT_MODULES: KitModule[] = [
   { id: "settings", to: "/reglages", label: "Paramètres", hint: "Commerce, boutiques, règles, paiements", perm: "settings", icon: SettingsI },
   { id: "billing", to: "/reglages", onglet: "abonnement", label: "Abonnement & Facturation", hint: "Formule, paiements, échéances", perm: "settings", icon: CreditCard },
 ];
+/** Barre latérale : deux entrées toujours visibles, puis les modules regroupés par famille (repliables). Chaque module du kit apparaît exactement une fois. */
+export const PINNED_MODULES = ["dashboard", "master"];
+export const KIT_GROUPS: { id: string; label: string; modules: string[] }[] = [
+  { id: "vendre", label: "Vendre", modules: ["pos", "crm", "promo"] },
+  { id: "stock", label: "Articles et stock", modules: ["articles", "stock", "count"] },
+  { id: "acheter", label: "Acheter et dépenser", modules: ["purchases", "expenses"] },
+  { id: "piloter", label: "Piloter", modules: ["reports"] },
+  { id: "compta", label: "Comptabilité et finance", modules: ["fini", "icompta", "invest"] },
+  { id: "admin", label: "Administration", modules: ["settings", "team", "billing", "security"] },
+];
 export const moduleHref = (m: KitModule) => (m.onglet ? `${m.to}?onglet=${m.onglet}` : m.to);
 /** Modules visibles pour ce profil et cette formule. Sans accès aux rapports, « Tableau de bord » mène à l'accueil (toujours accessible). */
 export function kitModulesFor(session: Who, plan: string | undefined): KitModule[] {
@@ -91,7 +101,7 @@ export function activeModuleId(path: string, search: string): string | undefined
 
 /** Titre de l'onglet : un titre distinct par page (historique, onglets multiples, lecteurs d'écran). L'accueil garde le nom de l'application seul. */
 export const APP_NAME = "Dogui Mart Pro";
-const TITLE_OF: Record<string, string> = { "/plus": "Plus", "/merci": "Paiement MASTER DOGUI", "/ui-kit": "Kit d'interface", "/ventes": "Ventes", "/avoirs": "Avoirs", "/caisse": "Session de caisse", "/caisse-pro": "Caisse Pro", "/depenses-pro": "Dépenses Pro" };
+const TITLE_OF: Record<string, string> = { "/plus": "Menu", "/merci": "Paiement MASTER DOGUI", "/ui-kit": "Kit d'interface", "/ventes": "Ventes", "/avoirs": "Avoirs", "/caisse": "Session de caisse", "/caisse-pro": "Caisse Pro", "/depenses-pro": "Dépenses Pro" };
 export function pageTitle(path: string): string {
   const p = path.replace(/\/+$/, "") || "/";
   if (p === "/" || p === "/accueil") return APP_NAME;

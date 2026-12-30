@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/appwrite", () => ({ client: {}, account: {}, teams: {}, tables: {}, storage: {}, functions: {}, ID: { unique: () => "x" }, Query: {}, DATABASE_ID: "dmp", realtime: {} })); // la navigation ne parle pas au serveur
-import { KIT_MODULES, activeModuleId, kitModulesFor } from "./nav";
+import { KIT_MODULES, activeModuleId, kitModulesFor, KIT_GROUPS, PINNED_MODULES } from "./nav";
 import { modulesFor } from "@/domain/access";
 
 const owner = { role: "owner" as const, modules: [] };
@@ -40,5 +40,12 @@ describe("titre de page (W-a)", () => {
     expect(pageTitle("/inconnue")).toBe(APP_NAME);
     const paths = ["/pos", "/ventes", "/avoirs", "/caisse", "/stock", "/articles", "/bundles", "/inventaire", "/achats", "/depenses", "/activite", "/pilotage", "/master", "/finance", "/icompta", "/investissements", "/reglages", "/securite", "/clients", "/promotions", "/plus"];
     expect(new Set(paths.map(pageTitle)).size).toBe(paths.length);
+  });
+});
+
+describe("barre latérale groupée", () => {
+  it("chaque module du kit apparaît exactement une fois (épinglé ou dans un groupe)", () => {
+    const placed = [...PINNED_MODULES, ...KIT_GROUPS.flatMap((g) => g.modules)];
+    expect([...placed].sort()).toEqual(KIT_MODULES.map((m) => m.id).sort());
   });
 });

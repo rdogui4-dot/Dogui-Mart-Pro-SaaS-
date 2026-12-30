@@ -4,9 +4,9 @@ const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); 
   const h = await start({ plan: "business", expect: [] }); const { page, call, st } = h; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
   await call("article.save", { data: { name: "Eau", price: 500, cost: 300 }, initialQty: 50 }, h.shop);
   const PDF = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(400, 65)]);
-  await step("session ouverte (fond 20 000) puis page Dépenses visible depuis l'accueil", async () => {
+  await step("session ouverte (fond 20 000) puis page Dépenses visible au menu", async () => {
     await page.goto(h.url("caisse")); await page.waitForSelector("text=Ouvrir la caisse", { timeout: 15000 }); await page.getByLabel("Fond initial").fill("20000"); await page.getByRole("button", { name: "Ouvrir la caisse" }).click(); await page.waitForSelector("text=Caisse ouverte", { timeout: 8000 });
-    await page.goto(h.url("accueil")); await page.waitForSelector("text=Dépenses", { timeout: 10000 });
+    await page.goto(h.url("plus")); await page.getByRole("button", { name: /^Acheter et dépenser/ }).click(); await page.getByRole("link", { name: /^Dépenses/ }).waitFor({ timeout: 10000 });
   });
   await step("dépense payée en caisse : confirmation, justificatif PDF, sortie déduite du solde", async () => {
     await page.goto(h.url("depenses")); await page.getByRole("button", { name: "Enregistrer une dépense" }).click(); await page.getByLabel("Libellé").fill("Transport marchandises"); await page.getByLabel("Montant").fill("3000"); await page.getByLabel("Bénéficiaire").fill("Moussa Fall");

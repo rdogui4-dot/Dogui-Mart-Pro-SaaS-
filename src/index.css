@@ -62,6 +62,9 @@ h1, h2 { letter-spacing: -.01em; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
 aside[aria-label="Espaces"] :focus-visible { outline-color: #ffffff; } /* anneau de focus visible sur la barre bleu nuit */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; animation-delay: 0s !important; scroll-behavior: auto !important; } }
+/* Signature de la charte : coin haut droit coupé (« étiquette »), réservé à l'action principale et au chiffre du jour. Le focus reste visible à l'intérieur de la découpe. */
+.dmp-tag { border-radius: 1rem 0 1rem 1rem; clip-path: polygon(0 0, calc(100% - 1.125rem) 0, 100% 1.125rem, 100% 100%, 0 100%); }
+.dmp-tag:focus-visible { outline: 2px solid var(--main); outline-offset: -4px; }
 .btn { @apply rounded-lg px-4 py-2.5 text-base font-semibold transition disabled:opacity-40 min-h-11; background: var(--accent); color: var(--accent-ink); }
 .btn:hover:not(:disabled) { filter: brightness(.94); }
 /* Bouton d'action principale du module (kit : « Nouvelle commande », « Enregistrer une dépense ») : or, texte bleu nuit. Un seul par écran. */

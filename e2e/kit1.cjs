@@ -1,17 +1,23 @@
-/** Lot K1 (kit 24 interfaces) : coque — barre latérale plate (18 modules), carte boutique, barre supérieure (état réseau, alertes réelles, profil), pleine largeur, mobile. Lancement : bash e2e/run.sh kit1 */
+/** Lot K1 (kit 24 interfaces) : coque — barre latérale groupée par famille (18 modules), carte boutique, barre supérieure (état réseau, alertes réelles, profil), pleine largeur, mobile. Lancement : bash e2e/run.sh kit1 */
 const path = require("path"), fs = require("fs");
 const { start } = require("./harness.cjs");
 const OUT = path.join(__dirname, "out"); fs.mkdirSync(OUT, { recursive: true });
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 3).join(" | ").slice(0, 400)); } };
-const LABELS = ["Tableau de bord", "Caisse (Ventes)", "Articles & Catalogue", "Stocks & Inventaires", "Inventaires (Silent Count)", "Achats & Fournisseurs", "Dépenses", "Clients (CRM)", "Finance (FinI)", "ICompta", "IProj-Invest", "Rapports & Analyses", "MASTER DOGUI", "Promotions & Offres", "Équipe & Permissions", "Security Guardian", "Paramètres", "Abonnement & Facturation"];
+const GROUPS = ["Vendre", "Articles et stock", "Acheter et dépenser", "Piloter", "Comptabilité et finance", "Administration"];
+const LABELS = ["Tableau de bord", "MASTER DOGUI", "Caisse (Ventes)", "Clients (CRM)", "Promotions & Offres", "Articles & Catalogue", "Stocks & Inventaires", "Inventaires (Silent Count)", "Achats & Fournisseurs", "Dépenses", "Rapports & Analyses", "Finance (FinI)", "ICompta", "IProj-Invest", "Paramètres", "Équipe & Permissions", "Abonnement & Facturation", "Security Guardian"];
 (async () => {
   const h = await start({ plan: "pro", expect: [] }); const { page } = h;
   const p1 = (await h.call("article.save", { data: { name: "Riz", price: 1000, cost: 600, minStock: 10 }, initialQty: 2 }, h.shop)).body.data.id;
   const nav = () => page.getByRole("navigation", { name: "Navigation principale" });
   const open = async (r, w = 1280, hh = 900) => { await page.setViewportSize({ width: w, height: hh }); await page.goto(h.url(r)); await page.waitForTimeout(1200); };
 
-  await step("barre latérale : 18 modules aux noms du kit, dans l'ordre", async () => {
-    await open("pos"); const got = (await nav().locator("a, button").allInnerTexts()).map((t) => t.trim());
+  const unfold = async (name) => { const b = nav().getByRole("button", { name, exact: true }); if ((await b.getAttribute("aria-expanded")) !== "true") await b.click(); };
+  await step("barre latérale : seule la famille de la page courante est ouverte", async () => {
+    await open("pos"); for (const g of GROUPS) if ((await nav().getByRole("button", { name: g, exact: true }).getAttribute("aria-expanded")) !== String(g === "Vendre")) throw new Error("état initial : " + g);
+    if (await nav().getByRole("link", { name: "Paramètres" }).count()) throw new Error("famille repliée visible");
+  });
+  await step("barre latérale : 18 modules aux noms du kit, rangés par famille", async () => {
+    await open("pos"); for (const g of GROUPS) await unfold(g); const got = (await nav().locator("a, button:not([aria-expanded])").allInnerTexts()).map((t) => t.trim());
     if (JSON.stringify(got) !== JSON.stringify(LABELS)) throw new Error(got.join(" | "));
   });
   await step("module actif en or (aria-current) ; sous-page rattachée (Caisse Pro → Caisse)", async () => {
@@ -21,7 +27,7 @@ const LABELS = ["Tableau de bord", "Caisse (Ventes)", "Articles & Catalogue", "S
     await page.screenshot({ path: path.join(OUT, "kit1-coque-1280.png") });
   });
   await step("Équipe & Permissions et Abonnement & Facturation ouvrent le bon onglet des réglages", async () => {
-    await open("accueil"); await nav().getByRole("link", { name: "Équipe & Permissions" }).click(); await page.waitForURL(/onglet=equipe/, { timeout: 5000 }); await page.waitForTimeout(800);
+    await open("accueil"); await unfold("Administration"); await nav().getByRole("link", { name: "Équipe & Permissions" }).click(); await page.waitForURL(/onglet=equipe/, { timeout: 5000 }); await page.waitForTimeout(800);
     if (!(await page.getByRole("heading", { name: "Équipe & Permissions" }).count())) throw new Error("page équipe non affichée"); if (await page.getByRole("tab", { name: "Règles de gestion" }).count()) throw new Error("onglets des paramètres répétés sur la page Équipe");
     if ((await nav().getByRole("link", { name: "Équipe & Permissions" }).getAttribute("aria-current")) !== "page") throw new Error("module équipe non actif");
     await nav().getByRole("link", { name: "Abonnement & Facturation" }).click(); await page.waitForURL(/onglet=abonnement/, { timeout: 5000 }); await page.waitForTimeout(800);
@@ -67,7 +73,9 @@ const LABELS = ["Tableau de bord", "Caisse (Ventes)", "Articles & Catalogue", "S
   });
   await step("téléphone : pas de barre latérale, barre du bas, MASTER et profil dans l'en-tête, sans débordement", async () => {
     await open("accueil", 390, 800); if (await page.getByRole("complementary", { name: "Espaces" }).count()) throw new Error("barre latérale sur téléphone");
-    if (!(await page.getByRole("navigation", { name: "Navigation" }).count())) throw new Error("barre du bas absente");
+    const bar = page.getByRole("navigation", { name: "Navigation" }); if (!(await bar.count())) throw new Error("barre du bas absente");
+    const items = (await bar.getByRole("link").allInnerTexts()).map((t) => t.trim()); if (items.join("|") !== "Accueil|Stock|Vendre|Chiffres|Menu") throw new Error("barre du bas : " + items.join("|"));
+    await bar.getByRole("link", { name: "Vendre" }).click(); await page.waitForURL(/\/pos/, { timeout: 5000 }); await page.goBack(); await page.waitForTimeout(800);
     if (!(await page.locator("header").getByRole("button", { name: "MASTER DOGUI" }).count())) throw new Error("MASTER absent");
     if (!(await page.getByRole("button", { name: /^Profil/ }).count())) throw new Error("profil absent");
     const o = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (o > 1) throw new Error("débordement " + o);
