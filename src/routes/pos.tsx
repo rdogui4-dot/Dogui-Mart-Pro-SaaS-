@@ -121,7 +121,9 @@ export function PosPage() {
   const priced = pricedAt(new Date().toISOString());
   // Promotions (Business) : le SERVEUR calcule remises et total (aperçu = même calcul qu'une vraie vente, rien n'est écrit) ; hors ligne, elles sont appliquées à la synchronisation.
   const promoOn = planAllows(useSubscription().data?.entitlement.plan.id, "promotions"); 
-  const apiLines = cart.map((l) => ({ productId: l.productId, ...((manager || pro) && (l.discountPct ?? 0) > 0 ? { discountPct: l.discountPct } : {}), ...(l.variantId ? { variantId: l.variantId } : {}), ...(l.serials ? { qty: l.qty, serials: l.serials, serialQtys: l.serials.map((sn) => l.snQty?.[sn] ?? 1) } : l.unit ? { qty: l.unitQty!, unit: l.unit } : { qty: l.qty }) }));
+  /** Prix de base affiché à la vente : le serveur le retient s'il a réellement eu cours (vente envoyée après un changement de prix). */
+  const seenPrice = (l: { productId: string; variantId?: string }) => (l.variantId ? variantsQ.data?.find((v) => v.$id === l.variantId)?.price : products.data?.find((p) => p.$id === l.productId)?.price);
+  const apiLines = cart.map((l) => ({ productId: l.productId, seenPrice: seenPrice(l), ...((manager || pro) && (l.discountPct ?? 0) > 0 ? { discountPct: l.discountPct } : {}), ...(l.variantId ? { variantId: l.variantId } : {}), ...(l.serials ? { qty: l.qty, serials: l.serials, serialQtys: l.serials.map((sn) => l.snQty?.[sn] ?? 1) } : l.unit ? { qty: l.unitQty!, unit: l.unit } : { qty: l.qty }) }));
   const proOn = planAllows(useSubscription().data?.entitlement.plan.id, "promotionsPro"); const pro = planAllows(useSubscription().data?.entitlement.plan.id, "smartPosPro");
   const [approvals, setApprovals] = useState<Partial<Record<ApprovalKind, string>>>({}); const [asked, setAsked] = useState<Partial<Record<ApprovalKind, string>>>({}); const [askBusy, setAskBusy] = useState(false);
   const cartSig = JSON.stringify(apiLines) + customerId + coupon; useEffect(() => { setApprovals({}); setAsked({}); }, [cartSig]); // une approbation ne vaut que pour CE panier

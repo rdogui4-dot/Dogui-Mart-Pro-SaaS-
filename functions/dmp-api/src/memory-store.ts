@@ -24,7 +24,7 @@ export class MemoryStore implements Store {
   async create(table: string, id: string, tenantId: string, data: Record<string, unknown>) {
     if (this.t(table).has(id)) return false;
     this.perms.set(`${table}/${id}`, readRoles(table, tenantId, data, id));
-    this.t(table).set(id, { ...(MemoryStore.defaults[table] ?? {}), ...data, $id: id }); return true;
+    this.t(table).set(id, { ...(MemoryStore.defaults[table] ?? {}), ...(table === "price_history" ? { $createdAt: new Date().toISOString() } : {}), ...data, $id: id }); return true;
   }
   /** Émule la transaction Appwrite : contrôle préalable (doublons, lignes absentes) puis application ; l'échec d'un contrôle n'écrit RIEN. Un crochet de test permet de simuler une panne en cours de lot. */
   failBatchAfter: number | null = null;

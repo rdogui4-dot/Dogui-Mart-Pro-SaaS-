@@ -107,9 +107,9 @@ export async function saveProduct(store: Store, ctx: Ctx, b: { id?: string; requ
     if (!Object.keys(patch).length) return { id: row.$id };
     await store.update("products", row.$id, patch);
     const priceChanged = patch.price !== undefined && patch.price !== Number(row.price), costChanged = patch.cost !== undefined && patch.cost !== Number(row.cost ?? 0);
-    if (business && (priceChanged || costChanged)) {
+    if (priceChanged || costChanged) { // historique dans toutes les formules : une vente hors ligne en a besoin
       await store.create("price_history", newId(), ctx.tenantId, { tenantId: ctx.tenantId, shopId: ctx.shopId, productId: row.$id, oldPrice: Number(row.price), newPrice: patch.price ?? Number(row.price), oldCost: Number(row.cost ?? 0), newCost: patch.cost ?? Number(row.cost ?? 0), userId: ctx.userId });
-      await audit(store, ctx, "article.price", `${row.name} : vente ${row.price}→${patch.price ?? row.price}, achat ${row.cost ?? 0}→${patch.cost ?? row.cost ?? 0}`);
+      if (business) await audit(store, ctx, "article.price", `${row.name} : vente ${row.price}→${patch.price ?? row.price}, achat ${row.cost ?? 0}→${patch.cost ?? row.cost ?? 0}`);
     }
     return { id: row.$id };
   }

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { salePrice } from "../../../src/domain/price-at-sale";
 import { cartTotal, isQrMethod, lineTotal, settle, toFcfa, type CartLine, type Payment, type PaymentMethod } from "../../../src/domain/money";
 import { canExtendCredit } from "../../../src/domain/credit";
 import { earnedPoints, redeemablePoints, tierFor } from "../../../src/domain/loyalty";
@@ -25,7 +26,7 @@ type PromoPart = { id: string; name: string; code?: string; kind: string; value:
 type PromoSnap = PromoPart;
 export type CheckoutInput = {
   clientId: string; soldAt?: string; customerId?: string; redeemPoints?: number;
-  lines: { productId: string; variantId?: string; qty: number | string; unit?: string; discountPct?: number; serials?: unknown; serialQtys?: unknown }[];
+  lines: { productId: string; variantId?: string; qty: number | string; unit?: string; discountPct?: number; serials?: unknown; serialQtys?: unknown; /** prix de base affiché à la caisse au moment de la vente */ seenPrice?: number }[];
   payments: (Payment & { linkId?: string; reference?: string })[];
   /** Aperçu : calcule prix, promotions et total comme une vraie vente, sans rien écrire. */ dryRun?: boolean; /** Coupon saisi à la caisse (Pro). */ couponCode?: string; /** Approbations hiérarchiques accordées (Pro) : remise manuelle, marge sous le seuil. */ approvals?: { discount?: string; margin?: string };
 };
@@ -72,6 +73,16 @@ export async function checkout(store: Store, ctx: Ctx, input: CheckoutInput) {
     soldAt = new Date(ms).toISOString();
   }
   if (!input.dryRun && !existing) await assertSessionForSale(store, ctx, soldAt); // boutique à session de caisse obligatoire
+  // Prix de base au moment de la vente : une vente hors ligne ne doit pas être recalculée au prix du jour de la synchronisation.
+  const priceGaps: string[] = [];
+  const baseAt = async (row: Row, productId: string, variantId: string, seen: unknown, label: string): Promise<number> => {
+    const current = Number(row.price);
+    const rows = (await store.scan("price_history", { tenantId: ctx.tenantId, shopId: ctx.shopId, productId })).rows;
+    const changes = rows.filter((h) => String(h.variantId ?? "") === variantId && !h.$id.endsWith("_p0")).map((h) => ({ at: new Date(String(h.$createdAt)).toISOString(), oldPrice: Number(h.oldPrice), newPrice: Number(h.newPrice) }));
+    const used = salePrice(current, changes, soldAt, typeof seen === "number" ? seen : undefined);
+    if (used !== current) priceGaps.push(`${label} : ${used} au lieu de ${current}`);
+    return used;
+  };
   // Client (catégorie tarifaire) : lu avant les lignes, car le prix d'une ligne en dépend
   const customer = input.customerId ? await store.get("customers", input.customerId) : null;
   if (input.customerId && (!customer || customer.tenantId !== ctx.tenantId || customer.shopId !== ctx.shopId)) throw new HttpError(404, "Client introuvable");
@@ -180,7 +191,7 @@ export async function checkout(store: Store, ctx: Ctx, input: CheckoutInput) {
       const bcost = Math.round(comps.reduce((a, c) => a + c.unitCost * c.perBundle, 0));
       tiered ??= planAllows((await entitlementOf(store, ctx.tenantId)).plan.id, "tieredPricing");
       const brules = tiered ? await loadRules(store, ctx, p.$id, "") : [];
-      const bprice = resolvePrice(brules, { basePrice: Number(p.price), unit: "", factor: undefined, qty: bq, baseQty: bq, customerCategory: category, at: soldAt });
+      const bprice = resolvePrice(brules, { basePrice: await baseAt(p, p.$id, "", l.seenPrice, String(p.name)), unit: "", factor: undefined, qty: bq, baseQty: bq, customerCategory: category, at: soldAt });
       lines.push({ productId: p.$id, name: String(p.name), unitPrice: bprice.unitPrice, amount: bprice.amount, qty: bq, discountPct: bDisc, ...(bcost > 0 ? { unitCost: bcost } : {}), components: comps, ...(bprice.source !== "base" ? { priceSource: bprice.source, priceRuleId: bprice.ruleId, basePrice: Number(p.price) } : {}) });
       continue;
     }
@@ -218,7 +229,7 @@ export async function checkout(store: Store, ctx: Ctx, input: CheckoutInput) {
     // Prix : base de l'article/variante, ou règle de tarification gagnante. Le prix retenu et sa source sont figés dans la ligne.
     tiered ??= planAllows((await entitlementOf(store, ctx.tenantId)).plan.id, "tieredPricing");
     const rules = tiered ? await loadRules(store, ctx, p.$id, v?.$id ?? "") : [];
-    const price = resolvePrice(rules, { basePrice: Number((v ?? p).price), unit: soldUnit, factor, qty: soldUnit ? unitQty! : qty, baseQty: qty, customerCategory: category, at: soldAt });
+    const price = resolvePrice(rules, { basePrice: await baseAt(v ?? p, p.$id, v?.$id ?? "", l.seenPrice, v ? `${p.name} — ${v.label}` : String(p.name)), unit: soldUnit, factor, qty: soldUnit ? unitQty! : qty, baseQty: qty, customerCategory: category, at: soldAt });
     lines.push({ productId: p.$id, name: v ? `${p.name} — ${v.label}` : p.name, unitPrice: price.unitPrice, amount: price.amount, qty, ...(v ? { variantId: v.$id } : {}), discountPct, ...(cost > 0 ? { unitCost: cost } : {}), ...(soldUnit ? { unit: soldUnit, unitQty, factor } : {}), ...(lots?.length ? { lots: lots.map((x) => ({ lotId: x.lotId, lotNo: x.lotNo, qty: x.qty })) } : {}), ...(serials?.length ? { serials, serialQtys, serialSeqs } : {}), ...(price.source !== "base" ? { priceSource: price.source, priceRuleId: price.ruleId, basePrice: Number((v ?? p).price) } : {}) });
   }
   // Promotions : calculées ICI, à la date de la vente, par le moteur partagé (Business : remises simples ; Pro : familles avancées, cumul, coupon, ciblage, budgets).
@@ -314,6 +325,8 @@ export async function checkout(store: Store, ctx: Ctx, input: CheckoutInput) {
   if (!s.ok) throw new HttpError(402, s.error);
 
   const number = existing?.number ?? `V-${soldAt.slice(0, 10).replace(/-/g, "")}-${saleId.slice(0, 6).toUpperCase()}`;
+  // Écart avec le prix actuel : tracé pour le gérant (identifiant fixe, une seule fois par vente).
+  if (priceGaps.length) await store.create("audit_log", `pg${moveId(saleId, 0).slice(1)}`, ctx.tenantId, { tenantId: ctx.tenantId, shopId: ctx.shopId, userId: ctx.userId, action: "price.offline_gap", detail: `Vente ${number}, ancien prix appliqué — ${priceGaps.join(" ; ")}`.slice(0, 1000) });
   // Numéros de série : chaque vente « réserve » son numéro par un mouvement à identifiant unique (numéro + cycle) ; le deuxième vendeur échoue, quel que soit le moment.
   const claimed: string[] = [];
   const serialEntries = lines.flatMap((l) => (l.components ? l.components.map((c) => ({ productId: c.productId, variantId: c.variantId, serials: c.serials, serialQtys: c.serialQtys, serialSeqs: c.serialSeqs })) : [{ productId: l.productId, variantId: l.variantId, serials: l.serials, serialQtys: l.serialQtys, serialSeqs: l.serialSeqs }])); // séries des lignes ET des composants de bundles

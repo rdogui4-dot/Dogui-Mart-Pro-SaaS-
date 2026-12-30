@@ -83,9 +83,9 @@ describe("formules (droits d'abonnement ≠ rôles)", () => {
     expect(r.status).toBe(402); expect(r.body.error).toContain("Business");
     expect((await call("own", "entity.save", { table: "products", data: { name: "Lait", price: 500, unit: "l" } })).status).toBe(402);
     for (const [a, p] of [["article.archive", { id: sid, archived: true }], ["article.delete", { id: sid }]] as const) expect((await call("own", a, p)).status, a).toBe(402);
-    // la fiche simple ne produit ni historique de prix ni journal d'article
+    // la fiche simple ne produit pas de journal d'article ; l'historique de prix est écrit dans toutes les formules (ventes hors ligne)
     await ok(call("own", "entity.save", { table: "products", id: sid, data: { price: 900 } }));
-    expect(st.rows("price_history")).toHaveLength(0); expect(st.rows("audit_log").filter((l) => String(l.action).startsWith("article."))).toHaveLength(0);
+    expect(st.rows("price_history")).toHaveLength(1); expect(st.rows("audit_log").filter((l) => String(l.action).startsWith("article."))).toHaveLength(0);
     expect((await call("own", "article.image", { id: st.rows("products")[0]!.$id, data: JPEG })).status).toBe(402);
   });
   it("Business et Pro : fiche complète", async () => { for (const p of ["business", "pro"]) { setPlan(T, p); await ok(save("own", { ...riz, sku: `R-${p}`, barcode: `B-${p}` })); } });
