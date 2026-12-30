@@ -2,7 +2,7 @@
 import { BookOpen, Boxes, Settings, ShoppingCart, Receipt, TrendingUp, type LucideIcon } from "lucide-react";
 import { can, type Perm } from "@/lib/session";
 import { planAllows } from "@/domain/features";
-import { BarChart3, Boxes as BoxesI, Brain, Building2, Calculator, ClipboardCheck, CreditCard, LayoutDashboard, Megaphone, Package, Settings as SettingsI, ShoppingCart as CartI, Truck, UserCog, Users, Wallet, Landmark, ShieldCheck } from "lucide-react";
+import { BarChart3, Boxes as BoxesI, Brain, Building2, Calculator, ClipboardCheck, CreditCard, LayoutDashboard, Megaphone, Package, Settings as SettingsI, ShoppingCart as CartI, Truck, UserCog, Users, Wallet, Landmark, ShieldCheck, Tags } from "lucide-react";
 
 export type NavItem = { to: string; label: string; hint: string; perm: Perm; /** autres adresses du même module (onglets) */ also?: string[]; /** s'ouvre en fenêtre sur place (pas de changement de page) */ modal?: boolean };
 export type Space = { id: string; label: string; icon: LucideIcon; hint: string; items: NavItem[] };
@@ -18,6 +18,7 @@ export const SPACES: Space[] = [
     { to: "/articles", label: "Articles", hint: "Catalogue, photos et prix", perm: "stock" },
     { to: "/bundles", label: "Bundles", hint: "Packs d'articles à prix propre", perm: "stock" },
     { to: "/inventaire", label: "Inventaire", hint: "Comptage et écarts", perm: "stock" },
+    { to: "/etiquettes", label: "Étiquettes", hint: "Prix et codes-barres à imprimer", perm: "stock" },
     { to: "/tableau", label: "Alertes articles", hint: "Péremption, marges, meilleurs articles", perm: "stock" },
   ] },
   { id: "acheter", label: "Acheter et dépenser", icon: Receipt, hint: "Achats, fournisseurs, dépenses", items: [
@@ -59,6 +60,7 @@ export const KIT_MODULES: KitModule[] = [
   { id: "articles", to: "/articles", label: "Articles & Catalogue", hint: "Catalogue, photos, prix, bundles", perm: "stock", also: ["/bundles", "/tableau"], icon: Package },
   { id: "stock", to: "/stock", label: "Stocks & Inventaires", hint: "Quantités, mouvements, transferts, alertes", perm: "stock", icon: BoxesI },
   { id: "count", to: "/inventaire", label: "Inventaires (Silent Count)", hint: "Comptage aveugle, écarts, validation", perm: "stock", icon: ClipboardCheck },
+  { id: "labels", to: "/etiquettes", label: "Étiquettes", hint: "Prix et codes-barres à imprimer", perm: "stock", icon: Tags },
   { id: "purchases", to: "/achats", label: "Achats & Fournisseurs", hint: "Commandes, réceptions, factures", perm: "purchases", icon: Truck },
   { id: "expenses", to: "/depenses", label: "Dépenses", hint: "Dépenses, justificatifs, budgets", perm: "pos", also: ["/depenses-pro"], icon: Wallet },
   { id: "crm", to: "/clients", label: "Clients (CRM)", hint: "Clients, prospects, fidélité", perm: "customers", icon: Users },
@@ -77,7 +79,7 @@ export const KIT_MODULES: KitModule[] = [
 export const PINNED_MODULES = ["dashboard", "master"];
 export const KIT_GROUPS: { id: string; label: string; modules: string[] }[] = [
   { id: "vendre", label: "Vendre", modules: ["pos", "crm", "promo"] },
-  { id: "stock", label: "Articles et stock", modules: ["articles", "stock", "count"] },
+  { id: "stock", label: "Articles et stock", modules: ["articles", "stock", "count", "labels"] },
   { id: "acheter", label: "Acheter et dépenser", modules: ["purchases", "expenses"] },
   { id: "piloter", label: "Piloter", modules: ["reports"] },
   { id: "compta", label: "Comptabilité et finance", modules: ["fini", "icompta", "invest"] },

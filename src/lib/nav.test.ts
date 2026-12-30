@@ -8,9 +8,9 @@ const cashier = { role: "cashier" as const, modules: modulesFor("cashier") };
 
 describe("navigation plate du kit (K1)", () => {
   it("18 modules, noms et ordre des maquettes", () => {
-    expect(KIT_MODULES.map((m) => m.label)).toEqual(["Tableau de bord", "Caisse (Ventes)", "Articles & Catalogue", "Stocks & Inventaires", "Inventaires (Silent Count)", "Achats & Fournisseurs", "Dépenses", "Clients (CRM)", "Finance (FinI)", "ICompta", "IProj-Invest", "Rapports & Analyses", "MASTER DOGUI", "Promotions & Offres", "Équipe & Permissions", "Security Guardian", "Paramètres", "Abonnement & Facturation"]);
+    expect(KIT_MODULES.map((m) => m.label)).toEqual(["Tableau de bord", "Caisse (Ventes)", "Articles & Catalogue", "Stocks & Inventaires", "Inventaires (Silent Count)", "Étiquettes", "Achats & Fournisseurs", "Dépenses", "Clients (CRM)", "Finance (FinI)", "ICompta", "IProj-Invest", "Rapports & Analyses", "MASTER DOGUI", "Promotions & Offres", "Équipe & Permissions", "Security Guardian", "Paramètres", "Abonnement & Facturation"]);
   });
-  it("propriétaire Pro : tous les modules", () => { expect(kitModulesFor(owner, "pro")).toHaveLength(18); });
+  it("propriétaire Pro : tous les modules", () => { expect(kitModulesFor(owner, "pro")).toHaveLength(19); });
   it("formule Starter : les modules hors formule ne sont pas proposés", () => {
     const ids = kitModulesFor(owner, "starter").map((m) => m.id);
     expect(ids).not.toContain("reports"); expect(ids).not.toContain("articles"); expect(ids).not.toContain("expenses");
