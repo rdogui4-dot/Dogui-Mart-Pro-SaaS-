@@ -33,6 +33,25 @@ function applyQueries(rows, qs) {
   return { total: out.length, rows: out.slice(off, off + lim) };
 }
 
+/** Au téléphone, les longues rangées d'onglets sont dans une liste déroulante (TabMenu) : avant de toucher un élément masqué,
+ *  on ouvre la liste comme le ferait l'utilisateur, et on la referme si l'élément n'y était pas. */
+function openSectionsOnDemand(page) {
+  const proto = Object.getPrototypeOf(page.locator("body"));
+  if (proto.__sections) return; proto.__sections = true;
+  const click = proto.click;
+  proto.click = async function (options) {
+    for (let t = 0; t < 25; t++) {
+      if (await this.first().isVisible().catch(() => false)) break;
+      const menus = this.page().locator('[data-tabmenu][aria-expanded="false"]:visible'); let found = false;
+      for (let i = (await menus.count()) - 1; i >= 0 && !found; i--) {
+        const id = await menus.nth(i).evaluate((e) => (e.dataset.e2e ||= String(Math.random()))); const menu = this.page().locator(`[data-tabmenu][data-e2e="${id}"]`);
+        await click.call(menu); found = await this.first().isVisible().catch(() => false); if (!found) await click.call(menu);
+      }
+      if (found) break; await this.page().waitForTimeout(200);
+    }
+    return click.call(this, options);
+  };
+}
 async function start(opts = {}) {
   const st = new Store(); const errors = [], calls = [], bad = [];
   await st.grant(T, "u1", ["owner"], []); st.ownerNames.set("u1", "Dogui");
@@ -48,7 +67,7 @@ async function start(opts = {}) {
     res.writeHead(200, { "content-type": "text/html" }); fs.createReadStream(path.join(ROOT, PREFIX.slice(1), "index.html")).pipe(res);
   });
   await new Promise((r) => server.listen(0, r));
-  const browser = await chromium.launch(); const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 1, permissions: ["camera"] }); const page = await ctx.newPage();
+  const browser = await chromium.launch(); const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 1, permissions: ["camera"] }); const page = await ctx.newPage(); openSectionsOnDemand(page);
   page.on("pageerror", (e) => errors.push("pageerror: " + e.message)); page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text().slice(0, 200)); });
   const createdTeams = []; const origin = `http://localhost:${server.address().port}`; let offline = false; let anon = !!opts.anonymous;
   await page.route("https://fra.cloud.appwrite.io/**", async (route) => {
