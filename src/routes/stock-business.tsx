@@ -1,9 +1,9 @@
 import { useRef, useState, type ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, ArrowRightLeft, Boxes, CheckCircle2, AlertCircle, PackageX, Coins, Layers, ArrowLeftRight, Bell, ClipboardCheck, Download, Plus, ArrowDownCircle, ArrowUpCircle, SlidersHorizontal, LayoutGrid, ListChecks } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { InsightCard, KitTable, KpiRow, KpiTile, ModuleHeader, Panel, StatusBadge, type StatusTone } from "@/components/kit";
+import { InsightCard, KitTable, KpiRow, KpiTile, Panel, Segmented, StatusBadge, type StatusTone } from "@/components/kit";
 import { useProductsAll, useVariantsAll } from "@/lib/queries";
 import { api } from "@/lib/api";
 import { list, listAll, qtyOf, variantQty, type Product, type VariantRow } from "@/lib/data";
@@ -55,18 +55,22 @@ export function StockHub({ legacy }: { legacy: (onCard: Open) => ReactNode }) {
   const analyses: [Tab, string][] = [["ana", "Analyse"], ["rep", "Réappro"], ["net", "Réseau"], ["ano", "Anomalies"], ["rap", "Rapports"]];
   const suivi: [Tab, string][] = [["lot", "Lots"]];
   const row = (label: string, items: [Tab, string][]) => (
-    <div className="flex items-center gap-2 min-w-0">
+    <div className="max-md:contents md:flex items-center gap-2 min-w-0">
       {label && <span className="hidden md:block w-20 shrink-0 text-xs font-semibold uppercase tracking-wide text-muted">{label}</span>}
-      <div className="flex gap-2 overflow-x-auto md:overflow-visible md:flex-wrap pb-1" role="tablist" aria-label={label || "Sections du stock"}>{items.map(([k, l]) => { const I = ICON[k]; const on = tab === k; return <button key={k} role="tab" aria-selected={on} aria-current={on} onClick={() => setTab(k)} className={label ? "chip" : `shrink-0 inline-flex items-center gap-2 rounded-xl border px-4 min-h-11 text-sm font-semibold transition ${on ? "bg-accent text-accent-ink border-accent shadow-[var(--shadow-card)]" : "bg-surface border-line hover:bg-subtle"}`}>{I && <I size={18} aria-hidden="true" />}{l}</button>; })}
-        {!label && <Link to="/inventaire" className="shrink-0 inline-flex items-center gap-2 rounded-xl border px-4 min-h-11 text-sm font-semibold bg-surface border-line hover:bg-subtle"><ClipboardCheck size={18} aria-hidden="true" />Inventaires</Link>}</div>
+      <div className="max-md:contents md:flex gap-2 md:flex-wrap" role="tablist" aria-label={label || "Sections du stock"}>{items.map(([k, l]) => { const I = ICON[k]; const on = tab === k; return <button key={k} role="tab" aria-selected={on} aria-current={on} onClick={() => setTab(k)} className={label ? "chip max-md:!min-h-11 max-md:!px-1 max-md:justify-center max-md:text-[0.8125rem]" : `inline-flex items-center max-md:justify-center max-md:text-center gap-2 rounded-xl border px-1.5 md:px-4 min-h-11 text-[0.8125rem] md:text-sm leading-tight font-semibold transition ${on ? "bg-accent text-accent-ink border-accent shadow-[var(--shadow-card)]" : "bg-surface border-line hover:bg-subtle"}`}>{I && <I size={18} aria-hidden="true" className="max-md:hidden" />}{l}</button>; })}
+        {!label && <Link to="/inventaire" className="inline-flex items-center max-md:justify-center gap-2 rounded-xl border px-1.5 md:px-4 min-h-11 text-[0.8125rem] md:text-sm font-semibold bg-surface border-line hover:bg-subtle"><ClipboardCheck size={18} aria-hidden="true" className="max-md:hidden" />Inventaires</Link>}</div>
     </div>
   );
   return (
     <div className="flex flex-col gap-4">
-      <ModuleHeader icon={Boxes} title="Stocks & Mouvements" subtitle="Quantités, entrées, sorties, transferts et suivi des mouvements." actions={<>
-        {pro && manager && <button type="button" className="btn-ghost inline-flex items-center gap-2" onClick={() => setTab("rap")}><Download size={18} aria-hidden="true" />Exporter</button>}
-        {manager && s.shops.length > 1 && tab !== "xfer" && <button type="button" className="btn-gold" onClick={() => { setTab("xfer"); setNewXfer((x) => x + 1); }}><Plus size={18} aria-hidden="true" />Nouveau transfert</button>}</>} />
-      <div className="flex flex-col gap-1.5">{row("", main)}{pro && row("Analyses", analyses)}{pro && row("Suivi", suivi)}</div>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">Stock<span className="sr-only"> · Stocks & Mouvements</span></h1>
+        <div className="flex gap-2">
+          {pro && manager && <button type="button" className="btn-ghost inline-flex items-center gap-2" onClick={() => setTab("rap")}><Download size={18} aria-hidden="true" />Exporter</button>}
+          {manager && s.shops.length > 1 && tab !== "xfer" && <button type="button" className="btn-gold dmp-tag" onClick={() => { setTab("xfer"); setNewXfer((x) => x + 1); }}><Plus size={18} aria-hidden="true" />Nouveau transfert</button>}
+        </div>
+      </header>
+      <div className="grid grid-cols-3 md:flex md:flex-col gap-1.5">{row("", main)}{pro && row("Analyses", analyses)}{pro && row("Suivi", suivi)}</div>
       {tab === "dash" && <Dashboard onOpen={open} onTab={setTab} pro={pro} />}
       {tab === "art" && legacy(open)}
       {tab === "mov" && <Moves onOpen={open} />}
@@ -105,10 +109,13 @@ function StockTable({ onOpen, onAll, category }: { onOpen: Open; onAll: () => vo
     else push(p.$id, "", p.name, p.sku ?? "", qtyOf(lvl.data, p), p.minStock ?? 0, p.cost);
   }
   rows.sort((a, b) => SEV[a.state] - SEV[b.state] || a.name.localeCompare(b.name, "fr"));
-  const top = rows.slice(0, 10);
+  const [view, setView] = useState<"all" | "low">("all");
+  const toOrder = rows.filter((r) => r.state !== "ok" && r.state !== "watch");
+  const top = (view === "low" ? toOrder : rows).slice(0, 10);
   return (
     <Panel title={`État des stocks${rows.length ? ` (${rows.length} articles)` : ""}`} icon={Boxes} action={rows.length > 10 ? <button className="text-sm font-semibold text-accent-text underline" onClick={onAll}>Tout voir</button> : undefined}>
-      {!prodQ.data || !lvl.data ? <p className="text-sm text-muted" role="status">Chargement…</p> : !top.length ? <p className="text-sm text-muted">Aucun article suivi.</p> :
+      {!!rows.length && <Segmented label="Articles affichés" value={view} onChange={setView} options={[["all", "Tous"], ["low", `À réapprovisionner${toOrder.length ? ` (${toOrder.length})` : ""}`]]} />}
+      {!prodQ.data || !lvl.data ? <p className="text-sm text-muted" role="status">Chargement…</p> : !top.length ? <p className="text-sm text-muted">{view === "low" && rows.length ? "Rien à réapprovisionner." : "Aucun article suivi."}</p> :
         <KitTable label="État des stocks" rows={top} rowKey={(r) => r.key} onRow={(r) => onOpen(r.productId, r.variantId)}
           columns={[{ key: "n", label: "Article", cell: (r) => <b className="text-sm">{r.name}</b> }, { key: "sku", label: "Réf.", cell: (r) => <span className="text-soft">{r.sku || "—"}</span>, hideBelow: "lg", nowrap: true },
             { key: "q", label: "Stock", align: "right", cell: (r) => <span className={`inline-block rounded-md px-2 py-0.5 font-semibold ${r.state === "ok" ? "bg-ok-bg text-ok" : r.state === "low" ? "bg-warn-bg text-warn" : "bg-bad-bg text-bad"}`}>{formatQty(r.qty)}</span> },
@@ -122,18 +129,21 @@ function StockTable({ onOpen, onAll, category }: { onOpen: Open; onAll: () => vo
 function Dashboard({ onOpen, onTab, pro }: { onOpen: Open; onTab: (t: Tab) => void; pro: boolean }) {
   const { session } = useSession(); const s = session!; const owner = s.role === "owner" && s.shops.length > 1;
   const [f, setF] = useState({ category: "", from: dayOff(-29), to: dayOff(0), all: false });
-  const q = useQuery({ queryKey: ["stk-dash", s.shopId, f], retry: 1, queryFn: () => api<Dash>(s, "stk.dashboard", { category: f.category || undefined, from: f.from, to: f.to, ...(f.all ? { shopId: "all" } : {}) }) });
+  const q = useQuery({ queryKey: ["stk-dash", s.shopId, f], retry: 1, placeholderData: keepPreviousData, queryFn: () => api<Dash>(s, "stk.dashboard", { category: f.category || undefined, from: f.from, to: f.to, ...(f.all ? { shopId: "all" } : {}) }) });
   const d = q.data;
-  return (
-    <div className="flex flex-col gap-3">
+  const filters = (
       <div className="card grid grid-cols-2 md:grid-cols-4 gap-2">
         <Field label="Catégorie"><select className="input" aria-label="Catégorie" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}><option value="">Toutes</option>{(d?.categories ?? []).map((c) => <option key={c}>{c}</option>)}</select></Field>
         {owner ? <Field label="Boutiques"><select className="input" aria-label="Boutiques" value={f.all ? "all" : "one"} onChange={(e) => setF({ ...f, all: e.target.value === "all" })}><option value="one">Boutique actuelle</option><option value="all">Toutes (consolidé)</option></select></Field> : <span />}
         <Field label="Mouvements du"><input className="input" type="date" aria-label="Du" value={f.from} max={f.to} onChange={(e) => e.target.value && setF({ ...f, from: e.target.value })} /></Field>
         <Field label="au"><input className="input" type="date" aria-label="Au" value={f.to} min={f.from} onChange={(e) => e.target.value && setF({ ...f, to: e.target.value })} /></Field>
       </div>
+  );
+  return (
+    <div className="flex flex-col gap-3">
       {q.isLoading && <p className="text-muted text-sm" role="status">Chargement…</p>}
       <Err e={q.error} />
+      {!d && filters}
       {d && <>
         <KpiRow>
           <KpiTile icon={Layers} tint="blue" label="Articles suivis" value={String(d.totals.articles)} sub={`${formatQty(d.byLocation.reduce((a, l) => a + l.units, 0))} unités en stock`} />
@@ -142,6 +152,7 @@ function Dashboard({ onOpen, onTab, pro }: { onOpen: Open; onTab: (t: Tab) => vo
           <KpiTile icon={PackageX} tint="rose" label="En rupture" value={String(d.totals.out)} sub={d.totals.negative ? `+ ${d.totals.negative} en stock négatif (à corriger)` : "Stock à zéro"} />
           <KpiTile icon={Coins} tint="violet" label="Valeur estimée du stock" value={formatFcfa(d.totals.value)} sub="Quantité × coût (pas un chiffre d'affaires)" />
         </KpiRow>
+        {filters}
         {(d.totals.inTransitIn > 0 || d.totals.inTransitOut > 0) && <p className="card !py-2.5 text-sm text-soft flex flex-wrap gap-x-4"><span>En transit (à recevoir) : <b>{formatQty(d.totals.inTransitIn)}</b></span><span>En transit (expédié) : <b>{formatQty(d.totals.inTransitOut)}</b></span></p>}
         {d.totals.missingCost > 0 && <p className="card text-sm text-warn" role="status">{d.totals.missingCost} article(s) en stock sans coût : non valorisés{d.missingCostNames.length ? ` (${d.missingCostNames.slice(0, 5).join(", ")}${d.missingCostNames.length > 5 ? "…" : ""})` : ""}. Renseignez le coût d'achat ou réceptionnez-les.</p>}
         <div className="grid xl:grid-cols-3 gap-4 items-start">

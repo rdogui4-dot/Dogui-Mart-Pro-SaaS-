@@ -41,8 +41,16 @@ export function KpiTile({ icon: I, tint = "blue", label, value, sub, delta, load
   );
 }
 /** Rangée d'indicateurs : 2 colonnes sur téléphone, 3 sur tablette, jusqu'à 5 sur grand écran. */
+/** Choix exclusif entre deux ou trois vues d'une même liste. */
+export function Segmented<K extends string>({ label, value, options, onChange }: { label: string; value: K; options: [K, string][]; onChange: (k: K) => void }) {
+  return (
+    <div role="group" aria-label={label} className="flex rounded-xl border border-line bg-subtle p-1 gap-1">
+      {options.map(([k, l]) => <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={`flex-1 min-h-10 rounded-lg px-3 text-sm font-semibold transition ${value === k ? "bg-surface text-brand shadow-[var(--shadow-card)]" : "text-soft"}`}>{l}</button>)}
+    </div>
+  );
+}
 export function KpiRow({ children, cols = 5 }: { children: ReactNode; cols?: 4 | 5 }) {
-  return <div className={`grid grid-cols-2 md:grid-cols-3 gap-3 ${cols === 5 ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>{children}</div>;
+  return <div className={`grid grid-cols-2 md:grid-cols-3 gap-3 max-md:[&>*:last-child:nth-child(odd)]:col-span-2 ${cols === 5 ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>{children}</div>;
 }
 
 export type StatusTone = "ok" | "info" | "warn" | "bad" | "muted" | "progress";

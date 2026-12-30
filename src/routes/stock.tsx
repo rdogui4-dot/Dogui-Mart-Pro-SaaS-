@@ -7,7 +7,9 @@ import { list, listAll, qtyOf, saveEntity, variantQty, type Product, type Varian
 import { api } from "@/lib/api";
 import { can, useSession } from "@/lib/session";
 import { Scanner } from "@/components/Scanner";
-import { ScanLine } from "lucide-react";
+import { Plus, ScanLine } from "lucide-react";
+import { KpiRow, KpiTile, Segmented, StatusBadge } from "@/components/kit";
+import { Boxes, AlertCircle, PackageX, Coins } from "lucide-react";
 import { Sheet } from "@/components/ui";
 import { unitLabel } from "@/domain/articles";
 import { useRef } from "react";
@@ -41,34 +43,44 @@ function StockLegacy({ onCard }: { onCard?: (productId: string, variantId?: stri
       const p = await saveEntity(s, "products", { name: nf.name, barcode: nf.barcode || undefined, price: Number(nf.price), cost: Number(nf.cost) || 0, minStock: Number(nf.minStock) || 0, archived: false });
       if (Number(nf.qty) > 0) await api(s, "stock.adjust", { productId: p.id, counted: Number(nf.qty) });
     },
-    onSuccess: () => { setNf({ name: "", barcode: "", price: "", cost: "", minStock: "5", qty: "" }); setNfErr(""); void qc.invalidateQueries(); },
+    onSuccess: () => { setNf({ name: "", barcode: "", price: "", cost: "", minStock: "5", qty: "" }); setNfErr(""); setOpenNew(true); void qc.invalidateQueries(); },
     onError: (e) => setNfErr((e as Error).message),
   });
   const adjust = useMutation({
     mutationFn: ({ id, counted }: { id: string; counted: string }) => api(s, "stock.adjust", { productId: id, counted }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["stock"] }),
   });
+  const [view, setView] = useState<"all" | "low">("all"); const [openNew, setOpenNew] = useState(false);
   const sub = useSubscription(); const [track, setTrack] = useState<Product & { $id: string } | null>(null);
   const openStock = (p: Product & { $id: string }) => { if (trackingOf(p)) setTrack(p); else if (p.hasVariants) setNote("Cet article a des variantes : comptez chaque variante depuis l'écran Articles.");  else setPick(p); };
   const shown = (products.data ?? []).filter((p) => !p.archived && !isVirtualBundle(p) && (!q.trim() || [p.name, p.sku, p.barcode].some((x) => String(x ?? "").toLowerCase().includes(q.trim().toLowerCase()))));
   const low = (products.data ?? []).filter((p) => !isVirtualBundle(p) && isLow(qtyOf(levels.data, p), p.minStock ?? 0));
+  const stocked = (products.data ?? []).filter((p) => !p.archived && !isVirtualBundle(p));
+  const outCount = stocked.filter((p) => qtyOf(levels.data, p) <= 0).length; const lowCount = stocked.filter((p) => qtyOf(levels.data, p) > 0 && isLow(qtyOf(levels.data, p), p.minStock ?? 0)).length;
+  const listed = view === "low" ? shown.filter((p) => { const n = qtyOf(levels.data, p); return n <= 0 || isLow(n, p.minStock ?? 0); }) : shown;
+  const showForm = openNew || (!!products.data && !stocked.length);
   const value = (products.data ?? []).filter((p) => !p.hasVariants && !isVirtualBundle(p)).reduce((a, p) => a + qtyOf(levels.data, p) * (p.cost ?? 0), 0) + (variants.data ?? []).filter((v) => !v.archived).reduce((a, v) => a + variantQty(levels.data, v, products.data?.find((p) => p.$id === v.productId)?.qtyScale ?? 0) * (v.cost ?? 0), 0);
 
   return (
     <div className="flex flex-col gap-4">
-      {!onCard && <h1 className="sr-only">Stock</h1>}
+      {!onCard && <div className="flex items-center justify-between gap-3 min-h-11">
+        <h1 className="text-2xl font-bold">Stock</h1>
+        {!hasArticles && can(s, "stock") && <button type="button" className="btn dmp-tag inline-flex items-center gap-2 whitespace-nowrap" aria-expanded={showForm} onClick={() => setOpenNew(!showForm)}><Plus size={18} aria-hidden="true" />Nouveau produit</button>}
+      </div>}
       {track && (trackingOf(track) === "lot" ? <LotsSheet a={track as unknown as ArticleRow} canManage={planAllows(sub.data?.entitlement.plan.id, "lots")} onClose={() => setTrack(null)} onChanged={() => void qc.invalidateQueries()} /> : <SerialsSheet a={track as unknown as ArticleRow} canManage={planAllows(sub.data?.entitlement.plan.id, "serials")} onClose={() => setTrack(null)} onChanged={() => void qc.invalidateQueries()} />)}
       {planAllows(sub.data?.entitlement.plan.id, "lots") && <ExpiryAlerts />}
-      <div className="grid grid-cols-2 gap-2">
-        <div className="card"><div className="text-muted text-xs">Valeur du stock</div><div className="font-semibold">{formatFcfa(value)}</div></div>
-        <div className="card"><div className="text-muted text-xs">Ruptures / alertes</div><div className="font-semibold text-bad">{low.length}</div></div>
-      </div>
+      {!onCard && <KpiRow cols={4}>
+        <KpiTile icon={Boxes} tint="blue" label="Articles" value={String(stocked.length)} loading={!levels.data} />
+        <KpiTile icon={AlertCircle} tint="amber" label="Stock bas" value={String(lowCount)} loading={!levels.data} />
+        <KpiTile icon={PackageX} tint="rose" label="Ruptures" value={String(outCount)} loading={!levels.data} />
+        <KpiTile icon={Coins} tint="violet" label="Valeur du stock" value={formatFcfa(value)} loading={!levels.data} />
+      </KpiRow>}
       <div className="flex gap-2">
         <input aria-label="Rechercher un article (nom, référence, code-barres)" className="input" placeholder="Rechercher un article (nom, référence, code-barres)" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn" aria-label="Scanner" onClick={() => setScan(true)}><ScanLine /></button>
       </div>
       {note && <p className="text-sm text-warn" role="status">{note}</p>}
-      {!hasArticles && can(s, "stock") && (
+      {!hasArticles && can(s, "stock") && showForm && (
         <form className="card flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
           <h2 className="font-semibold">Nouveau produit</h2>
           <input aria-label="Nom" className="input" placeholder="Nom" required value={nf.name} onChange={(e) => setNf({ ...nf, name: e.target.value })} />
@@ -85,23 +97,29 @@ function StockLegacy({ onCard }: { onCard?: (productId: string, variantId?: stri
       )}
       <p className="text-xs text-muted">Touchez un article pour ajuster son stock.{hasArticles ? " Pour créer un article, utilisez l'écran Articles." : ""}</p>
       {s.shops.length > 1 && can(s, "stock") && <Transfer products={(products.data ?? []).filter((p) => p.kind !== "bundle")} variants={variants.data ?? []} levels={levels.data} onDone={() => void qc.invalidateQueries()} />}
-      <ul className="flex flex-col gap-2">
-        {shown.map((p) => {
-          const n = qtyOf(levels.data, p);
+      <Segmented label="Articles affichés" value={view} onChange={setView} options={[["all", "Tous"], ["low", `À réapprovisionner${lowCount + outCount ? ` (${lowCount + outCount})` : ""}`]]} />
+      {!listed.length && !!products.data && <p className="text-sm text-muted text-center py-4">{view === "low" && stocked.length ? "Rien à réapprovisionner." : stocked.length ? "Aucun article ne correspond à la recherche." : "Aucun article pour le moment."}</p>}
+      {!!listed.length && <ul className="card !p-0 flex flex-col divide-y divide-line">
+        {listed.map((p) => {
+          const n = qtyOf(levels.data, p); const low = isLow(n, p.minStock ?? 0); const out = n <= 0;
           return (
-            <li key={p.$id} className="card flex items-center justify-between gap-2 cursor-pointer " onClick={() => can(s, "stock") && openStock(p as Product & { $id: string })}>
-              <div className="min-w-0">
-                <div className="truncate font-medium">{p.name}</div>
-                <div className="text-xs text-muted">{formatFcfa(p.price)} · seuil {p.minStock ?? 0}{isLow(n, p.minStock ?? 0) && ` · à commander : ${reorderQty(n, 0, 14) || "à voir"}`}</div>
+            <li key={p.$id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 cursor-pointer" onClick={() => can(s, "stock") && openStock(p as Product & { $id: string })}>
+              <span aria-hidden="true" className="size-10 shrink-0 rounded-lg bg-subtle text-soft font-bold flex items-center justify-center">{p.name.slice(0, 2)}</span>
+              <div className="min-w-0 flex-1">
+                <div className="line-clamp-2 font-semibold leading-tight">{p.name}</div>
+                <div className="text-xs text-muted">{formatFcfa(p.price)} · seuil {p.minStock ?? 0}{low && ` · à commander : ${reorderQty(n, 0, 14) || "à voir"}`}</div>
               </div>
-              <div className={`text-lg font-bold ${isLow(n, p.minStock ?? 0) ? "text-bad" : ""}`}>{formatQty(n)}</div>
-              {can(s, "stock") && <span className="text-accent-text text-sm">Ajuster</span>}
+              <div className="flex flex-col items-end gap-0.5">
+                <b className={`text-lg leading-6 tabular-nums ${out ? "text-bad" : low ? "text-warn" : ""}`}>{formatQty(n)}</b>
+                {(out || low) && <StatusBadge tone={out ? "bad" : "warn"}>{out ? "Rupture" : "Stock bas"}</StatusBadge>}
+              </div>
+              {can(s, "stock") && <span className="text-accent-text text-sm font-semibold max-sm:sr-only">Ajuster</span>}
               {onCard && !p.hasVariants && !isVirtualBundle(p) && <button className="btn-ghost !py-1 !px-2 text-sm" aria-label={`Fiche de stock ${p.name}`} onClick={(e) => { e.stopPropagation(); onCard(p.$id); }}>Fiche</button>}
               {onCard && p.hasVariants && (variants.data ?? []).filter((v) => v.productId === p.$id && !v.archived).map((v) => <button key={v.$id} className="btn-ghost !py-1 !px-2 text-xs" aria-label={`Fiche de stock ${p.name} ${v.label}`} onClick={(e) => { e.stopPropagation(); onCard(p.$id, v.$id); }}>{v.label}</button>)}
             </li>
           );
         })}
-      </ul>
+      </ul>}
       {scan && <Scanner onCode={(c) => { const hit = (products.data ?? []).find((p) => !p.archived && (p.barcode === c || p.sku === c)); setScan(false); if (hit) openStock(hit as Product & { $id: string }); else setQ(c); }} onClose={() => setScan(false)} />}
       {pick && <CountSheet p={pick} n={qtyOf(levels.data, pick)} busy={adjust.isPending} error={adjust.error ? (adjust.error as Error).message : ""} onClose={() => { setPick(null); adjust.reset(); }} onCount={(counted) => adjust.mutate({ id: pick.$id, counted }, { onSuccess: () => setPick(null) })} />}
     </div>
