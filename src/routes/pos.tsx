@@ -2,7 +2,7 @@ import { CaisseTabs } from "@/components/CaisseTabs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ScanLine, Minus, Plus, Search, X, Monitor, Trash2, UserRound, Percent, TicketPercent, Undo2, PauseCircle, PlayCircle, CalendarCheck, ShoppingBag } from "lucide-react";
+import { ScanLine, Minus, Plus, Search, X, Trash2, UserRound, Percent, TicketPercent, Undo2, PauseCircle, PlayCircle, CalendarCheck, ShoppingBag } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { holdCart, loadHeld, removeHeld, MAX_HELD, type HeldCart } from "@/lib/held-carts";
 import { Sheet } from "@/components/ui";
@@ -177,15 +177,15 @@ export function PosPage() {
 
   return (
     <div className="flex flex-col gap-3">
-      <h1 className="sr-only">Caisse · Point de vente</h1>
-      <header className="hidden sm:flex items-center gap-3" aria-hidden="true"><Monitor size={30} strokeWidth={1.75} className="text-accent shrink-0" /><span className="text-xl md:text-2xl font-bold text-brand">Caisse · Point de vente</span></header>
+      <div className="flex items-center justify-between gap-3 min-h-10">
+        <h1 className="text-2xl font-bold">Caisse<span className="sr-only"> · Point de vente</span></h1>
+        {smart && cashQ.data && (cashQ.data.session
+          ? <Link to="/caisse" className="rounded-full bg-ok-bg text-ok text-xs font-bold px-3 min-h-10 inline-flex items-center gap-1 text-right">● Caisse ouverte depuis {new Date(cashQ.data.session.openedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} ›</Link>
+          : <Link to="/caisse" className="rounded-full bg-warn-bg text-warn text-xs font-bold px-3 min-h-10 inline-flex items-center gap-1 text-right">○ Caisse fermée{cashQ.data.required ? " — ouverture obligatoire pour vendre" : ""} ›</Link>)}
+      </div>
       <CaisseTabs current="/pos" />
       <div className={`lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-4 lg:items-start ${cart.length > 0 ? "pb-16 lg:pb-0" : ""}`}>
       <div className="flex flex-col gap-3 min-w-0">
-      {smart && !cashQ.data && cashQ.isLoading && <div className="card !py-2 text-xs invisible" aria-hidden="true">&nbsp;</div> /* place réservée : le bandeau de session arrivait après le catalogue et décalait la page */}
-      {smart && cashQ.data && (cashQ.data.session
-        ? <Link to="/caisse" className="card !py-2 flex items-center justify-between text-xs border border-ok/30"><span className="text-ok">● Caisse ouverte depuis {new Date(cashQ.data.session.openedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span><span className="text-muted">Gérer ›</span></Link>
-        : <Link to="/caisse" className="card !py-2 flex items-center justify-between text-xs border border-warn/30"><span className="text-warn">○ Caisse fermée{cashQ.data.required ? " — ouverture obligatoire pour vendre" : ""}</span><span className="text-muted">Ouvrir ›</span></Link>)}
       <div className="flex gap-2">
         <div className="relative flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" /><input ref={searchRef} className="input !pl-9" aria-label="Rechercher" placeholder="Nom, référence, code-barres" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && q.trim()) { const hit = (products.data ?? []).find((p) => !p.archived && (p.barcode === q.trim() || p.sku === q.trim())); if (hit) { add(hit as Product & { $id: string }); setQ(""); } else if (shown.length === 1) { add(shown[0] as Product & { $id: string }); setQ(""); } } }} />{q && <button className="absolute right-2 top-1/2 -translate-y-1/2 text-muted" aria-label="Effacer la recherche" onClick={() => setQ("")}><X size={16} /></button>}</div>
         <button className="btn" aria-label="Scanner" onClick={() => setScan(true)}><ScanLine /></button>
@@ -197,20 +197,24 @@ export function PosPage() {
       {products.error && <p className="text-bad text-sm" role="alert">Impossible de charger le catalogue : {(products.error as Error).message} <button className="underline" onClick={() => void products.refetch()}>Réessayer</button></p>}
       <div className={`grid gap-2 ${narrow && dens.density !== "compact" ? "grid-cols-2 min-[400px]:grid-cols-3" : dens.density === "compact" ? "grid-cols-3 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"}`}>
         {shown.map((p) => {
+          const inCart = cart.filter((l) => l.productId === p.$id).reduce((t, l) => plus(t, l.qty, l.scale), 0);
           const n = qtyOf(stock.data, p); const tracked = !p.hasVariants && !isVirtualBundle(p); const out = tracked && n <= 0;
           return (
-            <button key={p.$id} disabled={out} onClick={() => add(p as Product & { $id: string })} className={`card d3-tile text-left flex disabled:opacity-40 ${dens.density === "compact" ? "gap-2 items-start" : narrow ? "flex-col gap-1 !p-2" : "flex-col gap-2 !p-3"}`}>
-              {dens.density === "compact" ? <Thumb id={p.imageFileId} size={48} className="shrink-0" /> : <span className={`flex justify-center rounded-lg bg-subtle ${narrow ? "py-1" : "py-2"}`}><Thumb id={p.imageFileId} size={narrow ? 56 : 88} /></span>}
-              <span className="min-w-0 flex-1 w-full"><span className={`flex items-start justify-between gap-1 font-semibold leading-tight ${narrow ? "text-sm" : ""}`}><span className={narrow ? "line-clamp-2" : ""}>{p.name}</span>{pro && <FavStar on={favs.ids.includes(p.$id)} name={p.name} onClick={() => favs.toggle(p.$id)} />}</span>
-              <span className={`block font-bold text-brand ${narrow ? "text-sm mt-0.5" : "mt-1"}`}>{p.hasVariants ? `dès ${formatFcfa(Math.min(...(variantsOf(p.$id).length ? variantsOf(p.$id).map((v) => v.price) : [p.price])))}` : formatFcfa(p.price)}</span>{p.hasVariants && <span className="block text-xs text-muted">Choisir une variante</span>}
-              <span className={`inline-block mt-1 rounded-full px-2 py-0.5 ${narrow ? "text-[0.6875rem]" : "text-xs"} font-semibold ${!tracked ? "bg-subtle text-soft" : out ? "bg-bad-bg text-bad" : n <= (p.minStock ?? 0) ? "bg-warn-bg text-warn" : "bg-ok-bg text-ok"}`}>{!tracked ? (p.hasVariants ? "Variantes" : "Pack") : out ? "Rupture" : `Stock : ${formatQty(n)}${(p.unit ?? "piece") !== "piece" ? ` ${unitLabel(p.unit).toLowerCase()}` : ""}`}</span></span>
-              {dens.density !== "compact" && !out && <span aria-hidden="true" className={`self-end rounded-lg bg-accent text-accent-ink flex items-center justify-center ${narrow ? "-mt-7 size-7" : "-mt-8 size-8"}`}><Plus size={narrow ? 16 : 18} /></span>}
+            <button key={p.$id} disabled={out} onClick={() => add(p as Product & { $id: string })} className={`card d3-tile relative text-left flex disabled:opacity-40 ${dens.density === "compact" ? "gap-2 items-start !p-2" : `flex-col gap-2 ${narrow ? "!p-2.5" : "!p-3"}`}`}>
+              {inCart > 0 && <span className="absolute -top-1.5 -left-1.5 min-w-7 h-7 px-1.5 rounded-full bg-gold text-gold-ink text-sm font-bold flex items-center justify-center shadow-sm"><span className="sr-only">Au panier : </span>{formatQty(inCart)}</span>}
+              {p.imageFileId && (dens.density === "compact" ? <Thumb id={p.imageFileId} size={48} className="shrink-0" /> : <span className="flex justify-center rounded-lg bg-subtle py-1"><Thumb id={p.imageFileId} size={narrow ? 56 : 80} /></span>)}
+              <span className="min-w-0 flex-1 w-full flex flex-col items-start gap-1">
+                <span className={`flex w-full items-start justify-between gap-1 font-semibold leading-tight ${narrow ? "text-sm" : ""}`}><span className={narrow ? "line-clamp-2" : ""}>{p.name}</span>{pro && <FavStar on={favs.ids.includes(p.$id)} name={p.name} onClick={() => favs.toggle(p.$id)} />}</span>
+                <span className={`inline-block rounded-full px-2 py-0.5 ${narrow ? "text-[0.6875rem]" : "text-xs"} font-semibold ${!tracked ? "bg-subtle text-soft" : out ? "bg-bad-bg text-bad" : n <= (p.minStock ?? 0) ? "bg-warn-bg text-warn" : "bg-ok-bg text-ok"}`}>{!tracked ? (p.hasVariants ? "Variantes" : "Pack") : out ? "Rupture" : `Stock : ${formatQty(n)}${(p.unit ?? "piece") !== "piece" ? ` ${unitLabel(p.unit).toLowerCase()}` : ""}`}</span>
+                <span className={`block mt-auto pt-1 font-bold text-accent-text ${narrow ? "text-base" : "text-lg"}`}>{p.hasVariants ? `dès ${formatFcfa(Math.min(...(variantsOf(p.$id).length ? variantsOf(p.$id).map((v) => v.price) : [p.price])))}` : formatFcfa(p.price)}</span>
+                {p.hasVariants && <span className="block text-xs text-muted">Choisir une variante</span>}
+              </span>
             </button>
           );
         })}
         {!products.isLoading && shown.length === 0 && <p className="col-span-2 text-muted text-center py-6">{(products.data ?? []).length ? "Aucun article ne correspond à la recherche." : "Aucun produit. Ajoutez-en dans Stock."}</p>}
       </div>
-      <nav aria-label="Actions de caisse" className="card !p-2 flex gap-2 overflow-x-auto lg:overflow-visible lg:flex-wrap lg:sticky lg:bottom-0 z-10">
+      <nav aria-label="Actions de caisse" className="card !p-2 flex flex-wrap gap-2 lg:sticky lg:bottom-0 z-10">
         {([
           { k: "client", l: "Client", key: "F3", i: UserRound, on: () => act.client(), dis: !cart.length, why: "Ajoutez d'abord un article" },
           ...(manager || pro ? [{ k: "disc", l: "Remise", key: "F6", i: Percent, on: () => act.discount(), dis: !cart.length, why: "Panier vide" }] : []),
@@ -222,10 +226,10 @@ export function PosPage() {
         {smart && <Link to="/caisse" className="btn-ghost shrink-0 !min-h-11 sm:!min-h-12 !px-2.5 sm:!px-3 inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm ml-auto bg-[var(--tint-violet-bg)] !border-transparent text-[var(--tint-violet)] font-semibold"><CalendarCheck size={18} aria-hidden="true" />Fin de journée</Link>}
       </nav>
       </div>
-      <div ref={panelRef} id="panier" className="flex flex-col gap-3 min-w-0 scroll-mt-4 lg:sticky lg:top-0 lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-2" aria-label="Panier">
+      <div ref={panelRef} id="panier" className="flex flex-col gap-3 min-w-0 scroll-mt-4 lg:sticky lg:top-0 lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-2" aria-label="Panier">
       {cart.length === 0 && <div className="hidden lg:block card text-center text-muted py-8">Panier vide : touchez un article pour l'ajouter.</div>}
       {cart.length > 0 && (
-        <section className="card d3-flip-in flex flex-col gap-2 !p-0 overflow-hidden shrink-0" aria-label="Panier de vente">
+        <section className="card d3-flip-in flex flex-col gap-2 !p-0 overflow-clip shrink-0" aria-label="Panier de vente">
           <div className="flex items-center gap-2 px-4 py-3 bg-[var(--nav-bg)] text-[var(--nav-text)]"><h2 className="font-bold flex-1">Panier de vente <span className="font-normal text-[var(--nav-muted)]">({cart.length} article{cart.length > 1 ? "s" : ""})</span></h2><button type="button" className="icon-btn !min-h-9 !min-w-9 rounded-lg hover:bg-[var(--nav-hover)]" aria-label="Vider le panier (F8)" title="Vider le panier (F8)" onClick={() => setAskClear(true)}><Trash2 size={18} /></button></div>
           <div className="px-4 pb-4 flex flex-col gap-2">
           {priced.map((l, i) => (
@@ -247,8 +251,10 @@ export function PosPage() {
           {pro && <SimPanel sim={simD} manager={manager} approvals={approvals} pending={asked} onRequest={(k) => void requestApproval(k)} busy={askBusy} />}
           <CustomerPick customers={customers.data ?? []} value={customerId} onChange={(id) => { setCustomerId(id); setMsg(""); }} q={custQ} setQ={setCustQ} loading={customers.isLoading} />
           <PayPanel total={total} lines={payLines} onChange={(l) => { setPayLines(l); setMsg(""); }} voucherOk={pro} onCheckVoucher={(code) => api<{ balance: number; usable: boolean; reason: string }>(s, "voucher.check", { code, customerId: customerId || undefined }).then((v) => ({ usable: v.usable, balance: v.balance, message: v.usable ? `Bon valable : solde ${formatFcfa(v.balance)}` : `Bon inutilisable : ${v.reason}` })).catch((e: Error) => ({ usable: false, balance: 0, message: e.message }))} hasCustomer={!!customer} credit={customer ? { balance: customer.creditBalance ?? 0, limit: customer.creditLimit ?? 0 } : undefined} qrConfigured={qrConfigured} onQr={(id) => (navigator.onLine ? setQrLine(id) : setMsg("Le QR nécessite une connexion"))} disabled={busy} />
+          <div className="flex flex-col gap-2 lg:sticky lg:-bottom-2 lg:z-10 lg:bg-surface lg:py-2">
           <div className="rounded-xl bg-[var(--gold-soft)] border border-[color-mix(in_srgb,var(--gold)_45%,transparent)] px-3 py-2.5 flex flex-col gap-0.5">{pv && pv.discountTotal > 0 && <span className="flex justify-between text-sm text-soft"><span>Sous-total</span><span className="tabular-nums">{formatFcfa(total + pv.discountTotal)}</span></span>}{pv && pv.discountTotal > 0 && <span className="flex justify-between text-sm text-ok"><span>Remises</span><span className="tabular-nums">−{formatFcfa(pv.discountTotal)}</span></span>}<span className="flex items-baseline justify-between"><b className="text-brand">Total à payer</b><b className="text-2xl tabular-nums text-brand" aria-live="polite">{formatFcfa(total)}</b></span></div>
-          <button className="btn-gold text-lg min-h-14 disabled:opacity-40" disabled={waiting || busy || !payState.ok || needSession || blockedSim} onClick={checkout}>{waiting ? "Calcul des remises…" : `Encaisser ${formatFcfa(total)}`}<span className="text-xs font-semibold opacity-75">F4</span></button>
+          <button className="btn-gold dmp-tag text-lg min-h-14 disabled:opacity-40" disabled={waiting || busy || !payState.ok || needSession || blockedSim} onClick={checkout}>{waiting ? "Calcul des remises…" : `Encaisser ${formatFcfa(total)}`}<span className="text-xs font-semibold opacity-75">F4</span></button>
+          </div>
           {needSession && <p className="text-xs text-warn text-center">Caisse fermée : <Link to="/caisse" className="underline">ouvrir la caisse</Link> pour vendre.</p>}
           </div>
         </section>
@@ -259,8 +265,8 @@ export function PosPage() {
       </div>
       </div>
       {cart.length > 0 && !panelSeen && (
-        <div className="lg:hidden fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 px-3 pb-2 pointer-events-none">
-          <button type="button" className="btn w-full pointer-events-auto flex items-center justify-between gap-2 shadow-md text-sm whitespace-nowrap" onClick={goPanel}><span className="truncate">{cart.length} {narrow ? "art." : `article${cart.length > 1 ? "s" : ""}`} · <b className="tabular-nums">{formatFcfa(total)}</b></span><span className="shrink-0">Voir le paiement ›</span></button>
+        <div className="lg:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 px-3 pb-2 pointer-events-none">
+          <button type="button" className="btn-gold dmp-tag w-full pointer-events-auto !flex !justify-between shadow-md !text-sm whitespace-nowrap" onClick={goPanel}><span className="truncate">{cart.length} {narrow ? "art." : `article${cart.length > 1 ? "s" : ""}`} · <b className="tabular-nums">{formatFcfa(total)}</b></span><span className="shrink-0">Voir le paiement ›</span></button>
         </div>
       )}
       {qrLine && (() => { const ln = payLines.find((x) => x.id === qrLine); return ln && (ln.method === "wave" || ln.method === "orange") ? <QrPay session={s} provider={ln.method} amount={Number(ln.amount.replace(/\s/g, ""))} onPaid={(id) => { setPayLines((ls) => ls.map((x) => (x.id === qrLine ? { ...x, linkId: id } : x))); setQrLine(null); }} onCancel={() => setQrLine(null)} /> : null; })()}
