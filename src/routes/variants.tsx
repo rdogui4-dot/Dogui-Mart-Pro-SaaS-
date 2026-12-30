@@ -83,7 +83,8 @@ function VariantForm({ a, initial, onClose, onSaved }: { a: ArticleRow; initial:
   const int = (v: string) => v === "" || /^\d+$/.test(v.replace(/\s/g, ""));
   const dec = (v: string) => v === "" || (/^\d+([.,]\d{1,3})?$/.test(v.trim()) && (v.split(/[.,]/)[1] ?? "").length <= scale);
   const price = Number(f.price) || 0, cost = Number(f.cost) || 0; const m = marginOf(price, cost);
-  const valid = attrs.length > 0 && attrs.every((x) => x.name.trim() && x.value.trim()) && f.price !== "" && int(f.price) && int(f.cost) && int(f.minStock) && (edit || dec(f.qty));
+  const [reason, setReason] = useState(""); const repriced = edit && f.price !== "" && price !== initial!.price;
+  const valid = (!repriced || reason.trim()) && attrs.length > 0 && attrs.every((x) => x.name.trim() && x.value.trim()) && f.price !== "" && int(f.price) && int(f.cost) && int(f.minStock) && (edit || dec(f.qty));
   const setAttr = (i: number, p: Partial<Attribute>) => setAttrs((r) => r.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const lbl = (t: string, c: ReactNode) => <label className="flex flex-col gap-1 text-sm"><span className="text-muted">{t}</span>{c}</label>;
@@ -93,7 +94,7 @@ function VariantForm({ a, initial, onClose, onSaved }: { a: ArticleRow; initial:
     let id = initial?.$id ?? "";
     try {
       const body = { productId: a.$id, attributes: attrs, sku: f.sku, barcode: f.barcode, price: f.price.replace(/\s/g, ""), cost: f.cost.replace(/\s/g, ""), minStock: f.minStock };
-      const r = await api<{ id: string }>(s, "variant.save", edit ? { ...body, id } : { ...body, requestId: requestId.current, initialQty: f.qty ? f.qty.trim() : 0 });
+      const r = await api<{ id: string }>(s, "variant.save", edit ? { ...body, id, ...(repriced ? { reason } : {}) } : { ...body, requestId: requestId.current, initialQty: f.qty ? f.qty.trim() : 0 });
       id = r.id; onSaved();
     } catch (x) { setErr((x as Error).message); setBusy(false); return; }
     try { // la photo n'est confirmée qu'après réponse positive du serveur
@@ -127,6 +128,7 @@ function VariantForm({ a, initial, onClose, onSaved }: { a: ArticleRow; initial:
         <div className="grid grid-cols-2 gap-2">{lbl("Référence / SKU", <input className="input" maxLength={64} value={f.sku} onChange={set("sku")} />)}
           {lbl("Code-barres", <div className="flex gap-2"><input className="input" maxLength={64} value={f.barcode} onChange={set("barcode")} /><button type="button" className="btn-ghost !px-3" aria-label="Scanner" onClick={() => setScan(true)}><ScanLine size={18} /></button></div>)}</div>
         <div className="grid grid-cols-2 gap-2">{lbl("Prix de vente (FCFA) *", <input className="input" inputMode="numeric" required value={f.price} onChange={set("price")} />)}{lbl("Prix d'achat (FCFA)", <input className="input" inputMode="numeric" value={f.cost} onChange={set("cost")} />)}</div>
+        {repriced && lbl("Motif du changement de prix *", <input className="input" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />)}
         {f.price !== "" && <p className={`text-sm ${sellsAtLoss(price, cost) ? "text-warn" : "text-muted"}`}>{sellsAtLoss(price, cost) ? "Prix de vente inférieur au prix d'achat : vente à perte." : cost ? `Marge brute indicative : ${formatFcfa(m.amount)}${m.pct !== null ? ` (${m.pct} %)` : ""}` : "Renseignez le prix d'achat pour voir la marge."}</p>}
         <div className="grid grid-cols-2 gap-2">{lbl("Seuil d'alerte", <input className="input" inputMode="numeric" value={f.minStock} onChange={set("minStock")} />)}
           {!edit && lbl("Stock initial", <input className="input" inputMode="decimal" value={f.qty} onChange={set("qty")} />)}</div>

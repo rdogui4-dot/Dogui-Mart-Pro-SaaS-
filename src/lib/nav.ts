@@ -2,7 +2,7 @@
 import { BookOpen, Boxes, Settings, ShoppingCart, Receipt, TrendingUp, type LucideIcon } from "lucide-react";
 import { can, type Perm } from "@/lib/session";
 import { planAllows } from "@/domain/features";
-import { BarChart3, Boxes as BoxesI, Brain, Building2, Calculator, ClipboardCheck, CreditCard, LayoutDashboard, Megaphone, Package, Settings as SettingsI, ShoppingCart as CartI, Truck, UserCog, Users, Wallet, Landmark, ShieldCheck, Tags } from "lucide-react";
+import { BarChart3, Boxes as BoxesI, Brain, Building2, Calculator, ClipboardCheck, CreditCard, LayoutDashboard, Megaphone, Package, Settings as SettingsI, ShoppingCart as CartI, Truck, UserCog, Users, Wallet, Landmark, ShieldCheck, Tags, Tag } from "lucide-react";
 
 export type NavItem = { to: string; label: string; hint: string; perm: Perm; /** autres adresses du même module (onglets) */ also?: string[]; /** s'ouvre en fenêtre sur place (pas de changement de page) */ modal?: boolean };
 export type Space = { id: string; label: string; icon: LucideIcon; hint: string; items: NavItem[] };
@@ -36,6 +36,7 @@ export const SPACES: Space[] = [
     { to: "/investissements", label: "Investissements", hint: "Projets, placements, scénarios", perm: "accounting" },
   ] },
   { id: "admin", label: "Administration", icon: Settings, hint: "Commerce, équipe, abonnement", items: [
+    { to: "/tarifs", label: "Gestion Tarifaire", hint: "Prix à revoir et délégués", perm: "stock" },
     { to: "/reglages", label: "Réglages", hint: "Commerce, boutiques, équipe, abonnement", perm: "settings" },
     { to: "/securite", label: "Security Guardian", hint: "Contrôles mesurés, journal de sécurité", perm: "settings" },
   ] },
@@ -43,7 +44,7 @@ export const SPACES: Space[] = [
 
 /** Formule : une entrée Pro absente de la formule n'est pas proposée (même règle qu'avant la refonte). */
 export function planVisible(to: string, plan: string | undefined): boolean {
-  return (to !== "/articles" || planAllows(plan, "articles")) && (to !== "/pilotage" || planAllows(plan, "proDashboard")) && (to !== "/caisse-pro" || planAllows(plan, "smartPosPro")) && (to !== "/depenses-pro" || planAllows(plan, "expensesPro")) && ((to !== "/caisse" && to !== "/ventes" && to !== "/depenses") || planAllows(plan, "smartPos"));
+  return ((to !== "/articles" && to !== "/tarifs") || planAllows(plan, "articles")) && (to !== "/pilotage" || planAllows(plan, "proDashboard")) && (to !== "/caisse-pro" || planAllows(plan, "smartPosPro")) && (to !== "/depenses-pro" || planAllows(plan, "expensesPro")) && ((to !== "/caisse" && to !== "/ventes" && to !== "/depenses") || planAllows(plan, "smartPos"));
 }
 
 type Who = Parameters<typeof can>[0];
@@ -61,6 +62,7 @@ export const KIT_MODULES: KitModule[] = [
   { id: "stock", to: "/stock", label: "Stocks & Inventaires", hint: "Quantités, mouvements, transferts, alertes", perm: "stock", icon: BoxesI },
   { id: "count", to: "/inventaire", label: "Inventaires (Silent Count)", hint: "Comptage aveugle, écarts, validation", perm: "stock", icon: ClipboardCheck },
   { id: "labels", to: "/etiquettes", label: "Étiquettes", hint: "Prix et codes-barres à imprimer", perm: "stock", icon: Tags },
+  { id: "tarifs", to: "/tarifs", label: "Gestion Tarifaire", hint: "Prix à revoir et délégués", perm: "stock", icon: Tag },
   { id: "purchases", to: "/achats", label: "Achats & Fournisseurs", hint: "Commandes, réceptions, factures", perm: "purchases", icon: Truck },
   { id: "expenses", to: "/depenses", label: "Dépenses", hint: "Dépenses, justificatifs, budgets", perm: "pos", also: ["/depenses-pro"], icon: Wallet },
   { id: "crm", to: "/clients", label: "Clients (CRM)", hint: "Clients, prospects, fidélité", perm: "customers", icon: Users },
@@ -83,7 +85,7 @@ export const KIT_GROUPS: { id: string; label: string; modules: string[] }[] = [
   { id: "acheter", label: "Acheter et dépenser", modules: ["purchases", "expenses"] },
   { id: "piloter", label: "Piloter", modules: ["reports"] },
   { id: "compta", label: "Comptabilité et finance", modules: ["fini", "icompta", "invest"] },
-  { id: "admin", label: "Administration", modules: ["settings", "team", "billing", "security"] },
+  { id: "admin", label: "Administration", modules: ["tarifs", "settings", "team", "billing", "security"] },
 ];
 export const moduleHref = (m: KitModule) => (m.onglet ? `${m.to}?onglet=${m.onglet}` : m.to);
 /** Modules visibles pour ce profil et cette formule. Sans accès aux rapports, « Tableau de bord » mène à l'accueil (toujours accessible). */

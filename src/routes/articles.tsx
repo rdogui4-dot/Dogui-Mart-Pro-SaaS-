@@ -357,7 +357,7 @@ function ArticleForm({ initial, qty, pro, onClose, onSaved, onCreated }: { onCre
     price: initial ? String(initial.price) : "", cost: initial?.cost ? String(initial.cost) : "", unit: initial?.unit ?? "piece", minStock: String(initial?.minStock ?? 5), supplierId: initial?.supplierId ?? "", qty: "", qtyScale: String(initial?.qtyScale ?? 0), tracking: trackingOf(initial) as string,
   });
   const [photo, setPhoto] = useState<File | null>(null); const [removePhoto, setRemovePhoto] = useState(false); const [preview, setPreview] = useState<string | null>(null);
-  const [scan, setScan] = useState(false); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [done, setDone] = useState("");
+  const [scan, setScan] = useState(false); const [reason, setReason] = useState(""); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false); const [done, setDone] = useState("");
   const suppliers = useQuery({ queryKey: ["suppliers-pick", s.shopId], enabled: can(s, "purchases"), queryFn: () => list<Supplier>("suppliers", s, [], 200) });
   const cats = useProductsAll(); const categories = [...new Set((cats.data ?? []).map((p) => p.category).filter((c): c is string => !!c))];
   useEffect(() => { if (!photo) { setPreview(null); return; } const u = URL.createObjectURL(photo); setPreview(u); return () => URL.revokeObjectURL(u); }, [photo]);
@@ -365,7 +365,8 @@ function ArticleForm({ initial, qty, pro, onClose, onSaved, onCreated }: { onCre
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const numeric = (v: string) => v === "" || /^\d+$/.test(v.replace(/\s/g, ""));
   const decimal = (v: string) => v === "" || (/^\d+([.,]\d{1,3})?$/.test(v.trim()) && (v.split(/[.,]/)[1] ?? "").length <= Number(f.qtyScale));
-  const valid = f.name.trim() && f.price !== "" && numeric(f.price) && numeric(f.cost) && numeric(f.minStock) && (edit || decimal(f.qty));
+  const repriced = edit && f.price !== "" && price !== initial!.price; // changement de prix : motif demandé
+  const valid = (!repriced || reason.trim()) && f.name.trim() && f.price !== "" && numeric(f.price) && numeric(f.cost) && numeric(f.minStock) && (edit || decimal(f.qty));
   const existingPhoto = useArticleImage(initial?.imageFileId, 400);
 
   async function submit(e: React.FormEvent) {
@@ -373,7 +374,7 @@ function ArticleForm({ initial, qty, pro, onClose, onSaved, onCreated }: { onCre
     let id = initial?.$id ?? "";
     try {
       const data = { name: f.name, sku: f.sku, barcode: f.barcode, category: f.category, description: f.description, price: f.price.replace(/\s/g, ""), cost: f.cost.replace(/\s/g, ""), unit: f.unit, minStock: f.minStock, supplierId: f.supplierId, ...(pro || f.tracking !== trackingOf(initial) ? { tracking: f.tracking } : {}), ...(pro || Number(f.qtyScale) !== (initial?.qtyScale ?? 0) ? { qtyScale: Number(f.qtyScale) } : {}) };
-      const r = await api<{ id: string }>(s, "article.save", edit ? { id, data } : { requestId: requestId.current, data, initialQty: f.qty ? f.qty.trim() : 0 });
+      const r = await api<{ id: string }>(s, "article.save", edit ? { id, data, ...(repriced ? { reason } : {}) } : { requestId: requestId.current, data, initialQty: f.qty ? f.qty.trim() : 0 });
       id = r.id; onSaved();
     } catch (x) { setErr((x as Error).message); setBusy(false); return; }
     try { // la photo n'est confirmée qu'après réponse positive du serveur
@@ -408,6 +409,7 @@ function ArticleForm({ initial, qty, pro, onClose, onSaved, onCreated }: { onCre
           {lbl("Prix de vente (FCFA) *", <input className="input" inputMode="numeric" required value={f.price} onChange={set("price")} />)}
           {lbl("Prix d'achat (FCFA)", <input className="input" inputMode="numeric" value={f.cost} onChange={set("cost")} />)}
         </div>
+        {repriced && lbl("Motif du changement de prix *", <input className="input" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />)}
         {f.price !== "" && <p className={`text-sm ${sellsAtLoss(price, cost) ? "text-warn" : "text-muted"}`}>{sellsAtLoss(price, cost) ? <><AlertTriangle size={14} className="inline mr-1" />Prix de vente inférieur au prix d'achat : vente à perte.</> : cost ? `Marge brute indicative : ${formatFcfa(m.amount)}${m.pct !== null ? ` (${m.pct} %)` : ""}` : "Renseignez le prix d'achat pour voir la marge."}</p>}
         <div className="grid grid-cols-2 gap-2">
           {lbl("Unité de vente", <select className="input" value={f.unit} onChange={set("unit")}>{UNITS.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}</select>)}

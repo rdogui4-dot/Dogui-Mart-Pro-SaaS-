@@ -166,8 +166,9 @@ describe("droits de formule, rôles, isolation", () => {
     await err(call("own", "entity.save", { table: "customers", id: cust, data: { category: "vip" } }), 400); await err(call(U.cais!, "entity.save", { table: "customers", id: cust, data: { category: "wholesale" } }), 403);
     await ok(call(U.ger!, "entity.save", { table: "customers", id: cust, data: { category: "reseller" } })); expect(st.rows("customers")[0]!.category).toBe("reseller");
   });
-  it("magasinier : peut gérer les tarifs de son module Stock ; caissier : non", async () => {
-    await ok(call(U.mag!, "price.rule.save", { productId: pid, kind: "quantity", price: 900, minQty: 10 })); await err(call(U.cais!, "price.rule.save", { productId: pid, kind: "quantity", price: 900, minQty: 10 }), 403);
+  it("magasinier : un tarif est un prix de vente, réservé au gérant ou au délégué ; caissier : non", async () => {
+    await err(call(U.mag!, "price.rule.save", { productId: pid, kind: "quantity", price: 900, minQty: 10 }), 403);
+    await ok(call(U.ger!, "price.rule.save", { productId: pid, kind: "quantity", price: 900, minQty: 10 })); await err(call(U.cais!, "price.rule.save", { productId: pid, kind: "quantity", price: 900, minQty: 10 }), 403);
     const id = st.rows("article_price_rules")[0]!.$id; await err(call(U.cais!, "price.rule.delete", { id }), 403);
   });
   it("isolation entre entreprises et boutiques ; lecture comme les articles", async () => {

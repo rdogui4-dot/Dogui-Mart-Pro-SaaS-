@@ -1,4 +1,5 @@
 import { MAX_RULES_PER_ARTICLE, normalizeRule, ruleFromRow, type PriceRule } from "../../../src/domain/pricing";
+import { assertPriceChange } from "./price-rights";
 import { unitRowId } from "../../../src/domain/quantity";
 import { needFeature } from "./articles";
 import { HttpError, needModule, type Ctx, type Row, type Store } from "./store";
@@ -35,6 +36,7 @@ export async function savePriceRule(store: Store, ctx: Ctx, b: RuleInput) {
   }
   const existing = (await store.list("article_price_rules", { tenantId: ctx.tenantId, shopId: ctx.shopId, productId: p.$id }, MAX_RULES_PER_ARTICLE + 1)).filter((r) => String(r.variantId ?? "") === variantId);
   const data = { tenantId: ctx.tenantId, shopId: ctx.shopId, productId: p.$id, variantId, kind: rule.kind, price: rule.price, unit: rule.unit ?? "", minQty: rule.minQty ?? 0, customerCategory: rule.customerCategory ?? "", ...(rule.startsAt ? { startsAt: rule.startsAt } : {}), ...(rule.endsAt ? { endsAt: rule.endsAt } : {}), priority: rule.priority ?? 0, active: rule.active !== false, label: rule.label ?? "" };
+  await assertPriceChange(store, ctx, Number(target.price) * factor, rule.price, Number(target.cost ?? 0) * factor); // un tarif est un prix de vente
   const belowCost = Number(target.cost ?? 0) > 0 && rule.price < Number(target.cost) * factor; // alerte, pas un blocage : une liquidation à perte est une décision du commerçant
   const where = `${p.name}${target !== p ? ` — ${target.label}` : ""}`;
   const audit = (action: string, id: string) => store.create("audit_log", newId(), ctx.tenantId, { tenantId: ctx.tenantId, shopId: ctx.shopId, userId: ctx.userId, action, detail: `${where} : ${rule.kind} ${rule.price}${rule.unit ? `/${rule.unit}` : ""}${rule.minQty ? ` dès ${rule.minQty}` : ""}${rule.customerCategory ? ` ${rule.customerCategory}` : ""} (${id})`.slice(0, 1000) });
@@ -59,6 +61,7 @@ export async function deletePriceRule(store: Store, ctx: Ctx, b: { id: string })
   needModule(ctx, "stock"); await needFeature(store, ctx, "tieredPricing");
   const r = await store.get("article_price_rules", b.id);
   if (!mine(ctx, r)) throw new HttpError(404, "Tarif introuvable");
+  await assertPriceChange(store, ctx, 0, 0, 0); // retirer un tarif change aussi le prix payé
   await store.remove("article_price_rules", r.$id);
   await store.create("audit_log", newId(), ctx.tenantId, { tenantId: ctx.tenantId, shopId: ctx.shopId, userId: ctx.userId, action: "price.rule.delete", detail: `${r.kind} ${r.price} (${r.$id})` });
   return { id: r.$id };

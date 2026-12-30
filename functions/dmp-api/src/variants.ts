@@ -1,4 +1,5 @@
 import { cleanText, parseAmount } from "../../../src/domain/articles";
+import { assertPriceChange, cleanReason } from "./price-rights";
 import { fromScaled, qtyFor, scaleOf, scaledInt } from "../../../src/domain/quantity";
 import { MAX_VARIANTS, normalizeAttributes } from "../../../src/domain/variants";
 import { assertUnique, freeSku, needFeature } from "./articles";
@@ -12,7 +13,7 @@ const INITIAL = "stock-initial";
 const audit = (store: Store, ctx: Ctx, id: string, action: string, detail: string) =>
   store.create("audit_log", id, ctx.tenantId, { tenantId: ctx.tenantId, shopId: ctx.shopId, userId: ctx.userId, action, detail: detail.slice(0, 1000) });
 
-export type VariantInput = { productId: string; id?: string; requestId?: string; attributes?: unknown; sku?: unknown; barcode?: unknown; price?: unknown; cost?: unknown; minStock?: unknown; initialQty?: unknown };
+export type VariantInput = { reason?: unknown; productId: string; id?: string; requestId?: string; attributes?: unknown; sku?: unknown; barcode?: unknown; price?: unknown; cost?: unknown; minStock?: unknown; initialQty?: unknown };
 
 /** Écritures qui suivent la création de la ligne (stock initial, premier prix, drapeau de l'article, journal) : identifiants fixes, donc rejouables sans doublon. */
 async function creationRows(store: Store, ctx: Ctx, p: Row, v: Row, qty: number) {
@@ -50,11 +51,12 @@ export async function saveVariant(store: Store, ctx: Ctx, b: VariantInput) {
     if (b.cost !== undefined) patch.cost = money(b.cost, "Prix d'achat");
     if (b.minStock !== undefined) { const m = Number(b.minStock); if (!Number.isInteger(m) || m < 0) throw new HttpError(400, "Seuil d'alerte invalide"); patch.minStock = m; }
     if (!Object.keys(patch).length) return { id: v.$id };
+    if (patch.price !== undefined && patch.price !== Number(v.price)) await assertPriceChange(store, ctx, Number(v.price), Number(patch.price), Number(patch.cost ?? v.cost ?? 0));
     await store.update("article_variants", v.$id, patch);
     const pc = patch.price !== undefined && patch.price !== Number(v.price), cc = patch.cost !== undefined && patch.cost !== Number(v.cost ?? 0);
     if (pc || cc) {
       await store.create("price_history", newId(), ctx.tenantId, { tenantId: ctx.tenantId, shopId: ctx.shopId, productId: p.$id, variantId: v.$id, oldPrice: Number(v.price), newPrice: Number(patch.price ?? v.price), oldCost: Number(v.cost ?? 0), newCost: Number(patch.cost ?? v.cost ?? 0), userId: ctx.userId });
-      await audit(store, ctx, newId(), "variant.price", `${p.name} — ${v.label} : vente ${v.price}→${patch.price ?? v.price}, achat ${v.cost ?? 0}→${patch.cost ?? v.cost ?? 0}`);
+      await audit(store, ctx, newId(), "variant.price", `${p.name} — ${v.label} : vente ${v.price}→${patch.price ?? v.price}, achat ${v.cost ?? 0}→${patch.cost ?? v.cost ?? 0}${cleanReason(b.reason) ? ` — motif : ${cleanReason(b.reason)}` : ""}`);
     }
     return { id: v.$id };
   }

@@ -1,4 +1,5 @@
 import { BUSINESS_FIELDS, normalizeArticle, normalizePatch, type Article } from "../../../src/domain/articles";
+import { assertPriceChange, cleanReason } from "./price-rights";
 import { FEATURES, planAllows, type FeatureKey } from "../../../src/domain/features";
 import { fromScaled, qtyFor, scaleOf, scaledInt } from "../../../src/domain/quantity";
 import { trackingOf } from "../../../src/domain/tracking";
@@ -58,13 +59,13 @@ async function creationRows(store: Store, ctx: Ctx, id: string, a: Article, qty:
 
 /** Création / modification d'un article (table `products`). Également appelée par entity.save pour les produits : un seul chemin d'écriture. */
 /** Action article.save : réservée à la formule Business (ou Pro). */
-export async function saveArticle(store: Store, ctx: Ctx, b: { id?: string; requestId?: string; data: Record<string, unknown>; initialQty?: number }) {
+export async function saveArticle(store: Store, ctx: Ctx, b: { id?: string; requestId?: string; data: Record<string, unknown>; initialQty?: number; reason?: unknown }) {
   needModule(ctx, "stock"); await needFeature(store, ctx, "articles");
   return saveProduct(store, ctx, b);
 }
 
 /** Chemin d'écriture commun. Via entity.save (écran Stock, toutes formules) : fiche simple uniquement, sans historique de prix ni journal d'article. */
-export async function saveProduct(store: Store, ctx: Ctx, b: { id?: string; requestId?: string; data: Record<string, unknown>; initialQty?: number }) {
+export async function saveProduct(store: Store, ctx: Ctx, b: { id?: string; requestId?: string; data: Record<string, unknown>; initialQty?: number; reason?: unknown }) {
   needModule(ctx, "stock");
   const business = planAllows((await entitlementOf(store, ctx.tenantId)).plan.id, "articles");
   const input: Record<string, unknown> = {};
@@ -105,11 +106,12 @@ export async function saveProduct(store: Store, ctx: Ctx, b: { id?: string; requ
     if (patch.sku !== undefined) await assertUnique(store, ctx, "sku", patch.sku, { productId: row.$id });
     if (patch.barcode !== undefined) await assertUnique(store, ctx, "barcode", patch.barcode, { productId: row.$id });
     if (!Object.keys(patch).length) return { id: row.$id };
+    if (patch.price !== undefined && patch.price !== Number(row.price)) await assertPriceChange(store, ctx, Number(row.price), patch.price, patch.cost ?? Number(row.cost ?? 0));
     await store.update("products", row.$id, patch);
     const priceChanged = patch.price !== undefined && patch.price !== Number(row.price), costChanged = patch.cost !== undefined && patch.cost !== Number(row.cost ?? 0);
     if (priceChanged || costChanged) { // historique dans toutes les formules : une vente hors ligne en a besoin
       await store.create("price_history", newId(), ctx.tenantId, { tenantId: ctx.tenantId, shopId: ctx.shopId, productId: row.$id, oldPrice: Number(row.price), newPrice: patch.price ?? Number(row.price), oldCost: Number(row.cost ?? 0), newCost: patch.cost ?? Number(row.cost ?? 0), userId: ctx.userId });
-      if (business) await audit(store, ctx, "article.price", `${row.name} : vente ${row.price}→${patch.price ?? row.price}, achat ${row.cost ?? 0}→${patch.cost ?? row.cost ?? 0}`);
+      if (business) await audit(store, ctx, "article.price", `${row.name} : vente ${row.price}→${patch.price ?? row.price}, achat ${row.cost ?? 0}→${patch.cost ?? row.cost ?? 0}${cleanReason(b.reason) ? ` — motif : ${cleanReason(b.reason)}` : ""}`);
     }
     return { id: row.$id };
   }

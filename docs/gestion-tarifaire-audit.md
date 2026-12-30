@@ -24,3 +24,7 @@ Demande : `docs/gestion-tarifaire.md`.
 | 4 | Signalements comptables et rapports |
 
 Nouvelles colonnes ou tables (motif, décisions, réglages, délégation) : procédure de mise à jour du schéma Appwrite à vérifier avant publication.
+
+## Avancement
+- Lot 0 : publié.
+- Lot 1 (branche `claude/tarifs-lot1`) : droits sur les prix (article, variante, tarifs Pro), délégué aux prix (10 % au plus, jamais sous le coût), motif demandé dans les fiches, écran « Gestion Tarifaire » (prix à revoir après réception : appliquer, ignorer, reporter 7 jours ; seuil 3 %, arrondi 25 FCFA). Sans nouvelle colonne : droit rangé dans `staff.posRights`, décisions au journal.

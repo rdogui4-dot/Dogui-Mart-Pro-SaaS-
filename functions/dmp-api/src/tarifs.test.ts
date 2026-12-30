@@ -1,0 +1,69 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { MemoryStore } from "./memory-store";
+import { handle } from "./main";
+
+const T = "tenanttarif";
+let st: MemoryStore; let shop = "";
+const call = (user: string, action: string, payload: object = {}) => handle(st, user, { action, tenantId: T, shopId: shop, payload });
+const ok = async (p: Promise<any>) => { const r = await p; if (r.status !== 200) throw new Error(r.body.error); return r.body.data; };
+const price = (id: string) => Number(st.rows("products").find((p) => p.$id === id)!.price);
+let pid = "";
+
+/** Réception qui renchérit l'article : on écrit l'événement de coût que la réception produit. */
+const receipt = async (id: string, costBefore: number, costAfter: number, key = "ev1") => {
+  await st.update("products", id, { cost: costAfter });
+  await st.create("article_cost_events", key, T, { tenantId: T, shopId: shop, productId: id, variantId: "", supplierId: "s", kind: "receipt", costBefore, costAfter, ref: "BC-1" });
+};
+
+beforeEach(async () => {
+  st = new MemoryStore(); shop = "";
+  await st.grant(T, "own", ["owner"], []);
+  await st.create("subscriptions", T, T, { tenantId: T, plan: "pro", period: "month", status: "paid", renewsAt: new Date(Date.now() + 864e6).toISOString() });
+  shop = (await ok(call("own", "shop.create", { name: "Test" }))).shopId;
+  for (const [id, role] of [["ger", "manager"], ["mag", "stockkeeper"]] as const) {
+    await st.grant(T, id, [role], [shop]);
+    await st.create("staff", id, T, { tenantId: T, userId: id, name: id, role, shopIds: JSON.stringify([shop]), active: true });
+  }
+  pid = (await ok(call("own", "article.save", { data: { name: "Riz", price: 1000, cost: 700 } }))).id;
+});
+
+describe("droits sur les prix", () => {
+  it("magasinier : ni article, ni fiche simple ; les autres champs restent modifiables", async () => {
+    expect((await call("mag", "article.save", { id: pid, data: { price: 1100 } })).status).toBe(403);
+    expect((await call("mag", "entity.save", { table: "products", id: pid, data: { price: 1100 } })).status).toBe(403);
+    await ok(call("mag", "article.save", { id: pid, data: { name: "Riz brisé", price: 1000 } })); expect(price(pid)).toBe(1000);
+    await ok(call("ger", "article.save", { id: pid, data: { price: 1500 }, reason: "hausse" })); expect(price(pid)).toBe(1500);
+    expect(st.rows("audit_log").some((a) => String(a.detail).includes("motif : hausse"))).toBe(true);
+  });
+  it("délégué : désigné par le propriétaire seul, 10 % au plus, jamais sous le coût", async () => {
+    expect((await call("ger", "price.delegate.set", { userId: "mag", on: true })).status).toBe(403);
+    await ok(call("own", "price.delegate.set", { userId: "mag", on: true }));
+    await ok(call("mag", "article.save", { id: pid, data: { price: 1100 } }));
+    expect((await call("mag", "article.save", { id: pid, data: { price: 1300 } })).status).toBe(403);
+    await st.update("products", pid, { cost: 1050 });
+    expect((await call("mag", "article.save", { id: pid, data: { price: 1000 } })).status).toBe(403);
+    await ok(call("own", "price.delegate.set", { userId: "mag", on: false }));
+    expect((await call("mag", "article.save", { id: pid, data: { price: 1101 } })).status).toBe(403);
+  });
+});
+
+describe("prix à revoir", () => {
+  it("apparaît après une hausse du coût, s'applique avec un motif, une seule fois", async () => {
+    await receipt(pid, 700, 800);
+    const list = (await ok(call("own", "price.review.list"))).items;
+    expect(list).toHaveLength(1); expect(list[0]).toMatchObject({ reason: "cost_up", price: 1000, suggested: 1150 });
+    expect(price(pid)).toBe(1000); // rien ne change sans décision
+    expect((await call("own", "price.review.decide", { eventId: "ev1", decision: "apply", price: 1150 })).status).toBe(400);
+    await ok(call("own", "price.review.decide", { eventId: "ev1", decision: "apply", price: 1150, reason: "fournisseur" }));
+    expect(price(pid)).toBe(1150); expect((await ok(call("own", "price.review.list"))).items).toHaveLength(0);
+    expect((await call("own", "price.review.decide", { eventId: "ev1", decision: "apply", price: 1200, reason: "x" })).status).toBe(409);
+  });
+  it("reporter masque l'alerte sans changer le prix ; magasinier et autre boutique refusés", async () => {
+    await receipt(pid, 700, 800);
+    expect((await call("mag", "price.review.list")).status).toBe(403);
+    await ok(call("own", "price.review.decide", { eventId: "ev1", decision: "postpone" }));
+    expect((await ok(call("own", "price.review.list"))).items).toHaveLength(0); expect(price(pid)).toBe(1000);
+    await st.create("article_cost_events", "ev2", "autre", { tenantId: "autre", shopId: shop, productId: pid, kind: "receipt", costBefore: 1, costAfter: 2 });
+    expect((await call("own", "price.review.decide", { eventId: "ev2", decision: "ignore", reason: "x" })).status).toBe(404);
+  });
+});

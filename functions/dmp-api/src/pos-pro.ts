@@ -11,9 +11,9 @@ const iso = (v: unknown): string => { const t = Date.parse(String(v)); return Nu
 const audit = (store: Store, ctx: Ctx, action: string, detail: string) => store.create("audit_log", newId(), ctx.tenantId, { tenantId: ctx.tenantId, shopId: ctx.shopId, userId: ctx.userId, action, detail: detail.slice(0, 1000) });
 
 // ------------------------------------------------------------------ droits distincts
-export const RIGHTS = ["open", "close", "discount", "cancel", "refund", "approve", "authorize", "transfer", "correct"] as const;
+export const RIGHTS = ["open", "close", "discount", "cancel", "refund", "approve", "authorize", "transfer", "correct", "price"] as const;
 export type Right = (typeof RIGHTS)[number];
-export const RIGHT_LABEL: Record<Right, string> = { open: "Ouvrir une caisse", close: "Fermer une caisse", discount: "Accorder une remise manuelle", cancel: "Annuler une vente", refund: "Rembourser", approve: "Valider (écarts, marges, approbations)", authorize: "Autoriser les sorties de caisse", transfer: "Transférer une session", correct: "Corriger une session" };
+export const RIGHT_LABEL: Record<Right, string> = { open: "Ouvrir une caisse", close: "Fermer une caisse", discount: "Accorder une remise manuelle", cancel: "Annuler une vente", refund: "Rembourser", approve: "Valider (écarts, marges, approbations)", authorize: "Autoriser les sorties de caisse", transfer: "Transférer une session", correct: "Corriger une session", price: "Modifier les prix de vente (délégué aux prix)" };
 const DEFAULTS: Record<string, readonly Right[]> = { owner: RIGHTS, manager: RIGHTS, cashier: ["open", "close"] };
 /** Droits de l'utilisateur : le propriétaire a tout ; sinon la liste fixée par le propriétaire (`staff.posRights`), à défaut celle du rôle (gérant : tout, caissier : ouvrir/fermer). */
 export async function rightsOf(store: Store, ctx: Ctx): Promise<readonly Right[]> {
