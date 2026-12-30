@@ -1,7 +1,7 @@
 const { start } = require("../harness.cjs");
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 4).join(" | ").slice(0, 700)); } };
 (async () => {
-  const h = await start({ plan: "business", expect: [] }); const { page, st } = h; const T = "t1"; const A = h.shop; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
+  const h = await start({ unfold: true, plan: "business", expect: [] }); const { page, st } = h; const T = "t1"; const A = h.shop; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
   const tab = (n) => page.getByRole("tab", { name: n, exact: true }).click(); const wait = (t) => page.waitForSelector(`text=${t}`, { timeout: 10000 });
   const day = (o = 0) => new Date(Date.now() + o * 864e5).toISOString().slice(0, 10);
   await step("Synthèse : intégrité vérifiée, plan de comptes à confirmer, avertissement expert-comptable", async () => { await page.goto(h.url("icompta")); await tab("Synthèse"); await wait("Intégrité vérifiée"); const t = await txt(); if (!/Plan de comptes vide/.test(t) || !/expert-comptable/.test(t)) throw new Error(t.slice(0, 500)); });

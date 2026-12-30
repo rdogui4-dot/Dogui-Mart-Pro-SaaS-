@@ -1,7 +1,7 @@
 const { start } = require("../harness.cjs"); const fs = require("fs");
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 5).join(" | ").slice(0, 800)); } };
 (async () => {
-  const h = await start({ plan: "pro", expect: ["expense.create"] }); const { page, call, st } = h; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
+  const h = await start({ unfold: true, plan: "pro", expect: ["expense.create"] }); const { page, call, st } = h; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
   const day = (o = 0) => new Date(Date.now() + o * 864e5).toISOString().slice(0, 10); const month = day().slice(0, 7);
   await call("expense.settings", { codeRequired: false }, h.shop);
   const newExpense = async (label, amount, extra = async () => {}) => { await page.goto(h.url("depenses")); await page.getByRole("button", { name: "Enregistrer une dépense" }).click(); await page.getByLabel("Libellé").fill(label); await page.getByLabel("Montant", { exact: true }).fill(String(amount)); await page.getByLabel("Origine du paiement").selectOption("external"); await extra(); await page.getByRole("button", { name: "Enregistrer la dépense" }).click(); await page.getByText(/Confirmer la dépense/).waitFor({ timeout: 5000 }); await page.getByRole("button", { name: "Confirmer", exact: true }).click(); };

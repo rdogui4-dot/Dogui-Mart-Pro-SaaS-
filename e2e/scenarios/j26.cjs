@@ -2,7 +2,7 @@ const { start } = require("../harness.cjs");
 const fs = require("fs");
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 5).join(" | ").slice(0, 800)); } };
 (async () => {
-  const h = await start({ plan: "pro", expect: [] }); const { page, st } = h; const T = "t1"; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
+  const h = await start({ unfold: true, plan: "pro", expect: [] }); const { page, st } = h; const T = "t1"; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
   const B = (await h.call("shop.create", { name: "Thiès" })).body.data.shopId; const A = h.shop; let n = 0;
   const P = (id, name, cost, min, shop = A, extra = {}) => st.create("products", id, T, { tenantId: T, shopId: shop, name, price: cost * 2, cost, minStock: min, category: "Alimentaire", ...extra });
   const mv = (pid, qty, kind, days, shop = A, extra = {}) => st.create("stock_moves", `m${++n}`, T, { tenantId: T, shopId: shop, productId: pid, qty, kind, userId: "u1", refId: kind === "purchase" ? "BC-X" : "", $createdAt: new Date(Date.now() + days * 864e5).toISOString(), ...extra });

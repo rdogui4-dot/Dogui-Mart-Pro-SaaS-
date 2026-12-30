@@ -1,7 +1,7 @@
 const { start } = require("../harness.cjs");
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 4).join(" | ").slice(0, 600)); } };
 (async () => {
-  const h = await start({ plan: "pro", expect: ["promotion.save", "checkout"] }); const { page, call, st } = h;
+  const h = await start({ unfold: true, plan: "pro", expect: ["promotion.save", "checkout"] }); const { page, call, st } = h;
   const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
   const mk = async (name, price, cost, extra = {}) => (await call("article.save", { data: { name, price, cost, ...extra }, initialQty: 100 }, h.shop)).body.data.id;
   const eau = await mk("Eau", 500, 300, { category: "Boissons", sku: "EAU-1" }), jus = await mk("Jus", 1000, 600, { category: "Boissons", sku: "JUS-1" });

@@ -53,7 +53,7 @@ const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); 
     const c3 = await browser.newContext({ viewport: { width: 1440, height: 1000 }, ignoreHTTPSErrors: true }); const p3 = await c3.newPage(); await p3.addInitScript((t) => localStorage.setItem("dmp.local.token", t), tk); await p3.goto(base + "/reglages"); await p3.waitForTimeout(2500); if (await p3.getByRole("tab", { name: "Réseau local" }).count()) throw new Error("onglet visible"); await c3.close();
   });
   await step("390 px : l'onglet Réseau local ne déborde pas", async () => {
-    await page.setViewportSize({ width: 390, height: 900 }); await page.goto(base + "/reglages"); await page.getByRole("tab", { name: "Réseau local" }).click(); await page.getByText("Poste principal").first().waitFor({ timeout: 15000 });
+    await page.setViewportSize({ width: 390, height: 900 }); await page.goto(base + "/reglages"); await page.getByRole("combobox", { name: "Section" }).click(); await page.getByRole("tab", { name: "Réseau local" }).click(); await page.getByText("Poste principal").first().waitFor({ timeout: 15000 });
     const o = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (o > 1) throw new Error("débordement " + o); await page.screenshot({ path: path.join(OUT, "kit25-reseau-390.png"), fullPage: true });
   });
   console.log("ERRORS", JSON.stringify(errors.slice(0, 5)));

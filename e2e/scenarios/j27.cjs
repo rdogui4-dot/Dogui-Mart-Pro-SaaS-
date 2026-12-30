@@ -1,7 +1,7 @@
 const { start } = require("../harness.cjs");
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 5).join(" | ").slice(0, 800)); } };
 (async () => {
-  const h = await start({ plan: "business", expect: ["crm.customer.save", "crm.lead.convert"] }); const { page, st } = h; const T = "t1"; const A = h.shop; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
+  const h = await start({ unfold: true, plan: "business", expect: ["crm.customer.save", "crm.lead.convert"] }); const { page, st } = h; const T = "t1"; const A = h.shop; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
   await st.create("products", "p1", T, { tenantId: T, shopId: A, name: "Riz 25kg", price: 1000, cost: 500 }); await st.create("stock_moves", "m0", T, { tenantId: T, shopId: A, productId: "p1", qty: 100, kind: "purchase" });
   const tab = (n) => page.getByRole("tab", { name: n }).click(); const wait = (t) => page.waitForSelector(`text=${t}`, { timeout: 10000 });
   await step("CRM visible en Business : onglets, état vide honnête (aucun faux client)", async () => {

@@ -4,7 +4,7 @@ const { start } = require("./harness.cjs");
 const OUT = path.join(__dirname, "out"); fs.mkdirSync(OUT, { recursive: true });
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { try { await globalThis.__page.screenshot({ path: path.join(OUT, "stock-echec-" + name.slice(0, 10).replace(/[^a-z]/gi, "_") + ".png") }); } catch {} console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 3).join(" | ").slice(0, 500)); } };
 (async () => {
-  const h = await start({ plan: "pro", expect: [] }); const { page, st } = h; globalThis.__page = page; const A = h.shop;
+  const h = await start({ unfold: true, plan: "pro", expect: [] }); const { page, st } = h; globalThis.__page = page; const A = h.shop;
   const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
   for (let i = 1; i <= 12; i++) await h.call("article.save", { data: { name: `Article ${String(i).padStart(2, "0")}`, price: 1000 + i * 10, cost: 600, minStock: 5, category: i % 2 ? "Boissons" : "Épicerie" }, initialQty: i % 4 === 0 ? 2 : 20 }, A);
   const open = async (route, w, hh, wait) => { await page.setViewportSize({ width: w, height: hh }); await page.goto(h.url(route)); await page.waitForSelector(`text=${wait}`, { timeout: 15000 }); await page.waitForTimeout(900); };

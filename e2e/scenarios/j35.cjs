@@ -1,7 +1,7 @@
 const { start } = require("../harness.cjs");
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 4).join(" | ").slice(0, 700)); } };
 (async () => {
-  const h = await start({ plan: "pro", expect: [] }); const { page, st } = h; const A = h.shop; const body = (r) => r.body.data; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
+  const h = await start({ unfold: true, plan: "pro", expect: [] }); const { page, st } = h; const A = h.shop; const body = (r) => r.body.data; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
   const tab = (n) => page.getByRole("tab", { name: n, exact: true }).click(); const wait = (t) => page.waitForSelector(`text=${t}`, { timeout: 10000 });
   const day = (o = 0) => new Date(Date.now() + o * 864e5).toISOString().slice(0, 10);
   const HYP = (o = {}) => ({ months: 24, monthlySales: 1500000, marginPct: 30, fixedCosts: 150000, growthPct: 0, delayMonths: 1, residualValue: 0, extras: [], ...o });

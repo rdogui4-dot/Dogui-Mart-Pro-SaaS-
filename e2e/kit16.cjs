@@ -4,7 +4,7 @@ const { start } = require("./harness.cjs");
 const OUT = path.join(__dirname, "out"); fs.mkdirSync(OUT, { recursive: true });
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 3).join(" | ").slice(0, 400)); } };
 (async () => {
-  const h = await start({ plan: "business", expect: [] }); const { page, st } = h; const A = h.shop;
+  const h = await start({ unfold: true, plan: "business", expect: [] }); const { page, st } = h; const A = h.shop;
   const open = async (w = 1440, hh = 1000) => { await page.setViewportSize({ width: w, height: hh }); await page.goto(h.url("reglages")); await page.getByRole("heading", { name: "Paramètres généraux" }).waitFor({ timeout: 15000 }); await page.waitForTimeout(1500); };
   const kpi = (l) => page.getByRole("group", { name: l }).innerText(); const shop = () => st.rows("shops").find((x) => x.$id === A);
 

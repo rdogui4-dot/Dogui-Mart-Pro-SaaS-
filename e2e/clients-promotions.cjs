@@ -4,7 +4,7 @@ const { start } = require("./harness.cjs");
 const OUT = path.join(__dirname, "out"); fs.mkdirSync(OUT, { recursive: true });
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { try { await globalThis.__page.screenshot({ path: path.join(OUT, "cp-echec-" + name.slice(0, 10).replace(/[^a-z]/gi, "_") + ".png") }); } catch {} console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 3).join(" | ").slice(0, 500)); } };
 (async () => {
-  const h = await start({ plan: "pro", expect: [] }); const { page, st } = h; globalThis.__page = page; const A = h.shop;
+  const h = await start({ unfold: true, plan: "pro", expect: [] }); const { page, st } = h; globalThis.__page = page; const A = h.shop;
   const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
   const eau = (await h.call("article.save", { data: { name: "Eau minérale", price: 500, cost: 300 }, initialQty: 50 }, A)).body.data.id;
   for (const [n, ph] of [["Awa Traoré", "0701010101"], ["Moussa Diallo", "0702020202"], ["Fatou Koné", "0703030303"], ["Ibrahim Sané", "0704040404"]]) await h.call("crm.customer.save", { requestKey: crypto.randomUUID().replace(/-/g, ""), name: n, phone: ph }, A);

@@ -6,7 +6,7 @@ const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); 
 const rid = () => crypto.randomUUID().replace(/-/g, "").slice(0, 24);
 const day = (o = 0) => new Date(Date.now() + o * 864e5).toISOString().slice(0, 10);
 (async () => {
-  const h = await start({ plan: "pro", expect: [] }); const { page } = h; globalThis.__page = page; const A = h.shop;
+  const h = await start({ unfold: true, plan: "pro", expect: [] }); const { page } = h; globalThis.__page = page; const A = h.shop;
   const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
   // Données réelles créées par le serveur (aucune valeur fabriquée dans l'interface).
   await h.call("fin.account.save", { requestKey: rid(), name: "Caisse", kind: "cash", methods: ["cash"], openingBalance: 100000, openingDate: day(-10) }, A);

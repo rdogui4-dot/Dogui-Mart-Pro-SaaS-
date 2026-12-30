@@ -13,7 +13,9 @@ const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); 
   const errors = []; page.on("pageerror", (e) => errors.push(String(e.message))); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|WebSocket|ERR_/.test(m.text())) errors.push(m.text()); });
   const token = () => page.evaluate(() => localStorage.getItem("dmp.local.token"));
   const exec = async (action, payload, tenantId, shopId = "", tk) => { const r = await fetch(`${base}/v1/execute`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${tk ?? await token()}` }, body: JSON.stringify({ action, tenantId, shopId, payload }) }); return { status: r.status, body: await r.json() }; };
-  const openSync = async () => { await page.goto(base + "/reglages"); await page.getByRole("tab", { name: "Synchronisation" }).click(); await page.getByText("Synchronisation avec le cloud").first().waitFor({ timeout: 20000 }); };
+  // au téléphone, les onglets sont dans la liste « Section » : l'ouvrir avant de toucher un onglet
+  const unfoldSections = async (p) => { await p.waitForTimeout(1500); const b = p.getByRole("combobox", { name: "Section" }); if (await b.first().isVisible().catch(() => false)) await b.first().click(); };
+  const openSync = async () => { await page.goto(base + "/reglages"); await unfoldSections(page); await page.getByRole("tab", { name: "Synchronisation" }).click(); await page.getByText("Synchronisation avec le cloud").first().waitFor({ timeout: 20000 }); };
   const T = fake.T; let shopId = "";
 
   await step("poste vierge : « Rattacher à mon commerce cloud » → le commerce est téléchargé, le propriétaire est connecté", async () => {
@@ -76,7 +78,7 @@ const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); 
     const btn = page.getByRole("button", { name: "Rendre au cloud" }); if (!(await btn.isDisabled())) throw new Error("bouton actif sans confirmation"); await page.getByLabel("Confirmation du retour au cloud").fill("RENDRE"); await btn.click();
     try { await page.getByText("Commerce rendu au cloud.").waitFor({ timeout: 30000 }); } catch (e) { throw new Error("alerte : " + (await page.getByRole("alert").allInnerTexts()).join(" / ")); }
     const ok = await fake.callCloud(fake.UID, "article.save", { data: { name: "Riz", price: 100, cost: 50, sku: "RIZ", barcode: "RIZ0" } }, shopId); if (ok.status !== 200) throw new Error("le cloud devrait écrire de nouveau : " + ok.status + JSON.stringify(ok.body));
-    await page.reload(); await page.getByRole("tab", { name: "Synchronisation" }).click(); await page.getByText("Non rattaché").waitFor({ timeout: 20000 });
+    await page.reload(); await unfoldSections(page); await page.getByRole("tab", { name: "Synchronisation" }).click(); await page.getByText("Non rattaché").waitFor({ timeout: 20000 });
   });
   console.log("ERRORS", JSON.stringify(errors.slice(0, 5)));
   await browser.close(); await srv.close(); await fake.close(); fs.rmSync(dataDir, { recursive: true, force: true }); process.exit(0);

@@ -1,7 +1,7 @@
 const { start } = require("../harness.cjs"); const fs = require("fs");
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 4).join(" | ").slice(0, 600)); } };
 (async () => {
-  const h = await start({ plan: "pro" }); const { page, call, st } = h; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
+  const h = await start({ unfold: true, plan: "pro" }); const { page, call, st } = h; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
   const mk = async (name, price, cost, qty, extra = {}) => (await call("article.save", { data: { name, price, cost, ...extra }, ...(qty ? { initialQty: qty } : {}) }, h.shop)).body.data.id;
   const eau = await mk("Eau", 500, 300, 200, { category: "Boissons" }), jus = await mk("Jus", 1000, 600, 200, { category: "Boissons" }), sav = await mk("Savon", 800, 400, 200, { category: "Hygiène" });
   const ago = (d) => new Date(Date.now() - d * 864e5).toISOString(); let n = 0;

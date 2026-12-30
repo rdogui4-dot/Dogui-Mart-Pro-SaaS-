@@ -1,7 +1,7 @@
 const { start } = require("../harness.cjs");
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 5).join(" | ").slice(0, 800)); } };
 (async () => {
-  const h = await start({ plan: "business", expect: [] }); const { page, st } = h; const T = "t1"; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
+  const h = await start({ unfold: true, plan: "business", expect: [] }); const { page, st } = h; const T = "t1"; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
   const B = (await h.call("shop.create", { name: "Thiès" })).body.data.shopId;
   await st.create("products", "p1", T, { tenantId: T, shopId: h.shop, name: "Riz 25kg", price: 1000, cost: 500, minStock: 5 }); await st.create("stock_moves", "m1", T, { tenantId: T, shopId: h.shop, productId: "p1", qty: 10, kind: "purchase" });
   await st.create("products", "p2", T, { tenantId: T, shopId: h.shop, name: "Huile 5L", price: 3000, cost: 0, minStock: 5 }); await st.create("stock_moves", "m2", T, { tenantId: T, shopId: h.shop, productId: "p2", qty: 3, kind: "purchase" });

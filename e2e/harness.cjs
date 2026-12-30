@@ -52,6 +52,12 @@ function openSectionsOnDemand(page) {
     return click.call(this, options);
   };
 }
+/** `start({ unfold: true })` : pour les scénarios qui vérifient le CONTENU des modules, déplie au téléphone les sections et
+ *  tous les chiffres. Le repli lui-même est vérifié par e2e/nav-mobile.cjs. */
+function unfold() {
+  const open = () => document.querySelectorAll('[data-tabmenu][aria-expanded="false"], [data-kpimore][aria-expanded="false"]').forEach((b) => { if (b.offsetParent) b.click(); });
+  document.addEventListener("DOMContentLoaded", () => { new MutationObserver(open).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-expanded"] }); open(); });
+}
 async function start(opts = {}) {
   const st = new Store(); const errors = [], calls = [], bad = [];
   await st.grant(T, "u1", ["owner"], []); st.ownerNames.set("u1", "Dogui");
@@ -67,7 +73,7 @@ async function start(opts = {}) {
     res.writeHead(200, { "content-type": "text/html" }); fs.createReadStream(path.join(ROOT, PREFIX.slice(1), "index.html")).pipe(res);
   });
   await new Promise((r) => server.listen(0, r));
-  const browser = await chromium.launch(); const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 1, permissions: ["camera"] }); const page = await ctx.newPage(); openSectionsOnDemand(page);
+  const browser = await chromium.launch(); const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 1, permissions: ["camera"] }); const page = await ctx.newPage(); openSectionsOnDemand(page); if (opts.unfold) await ctx.addInitScript(unfold);
   page.on("pageerror", (e) => errors.push("pageerror: " + e.message)); page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text().slice(0, 200)); });
   const createdTeams = []; const origin = `http://localhost:${server.address().port}`; let offline = false; let anon = !!opts.anonymous;
   await page.route("https://fra.cloud.appwrite.io/**", async (route) => {

@@ -1,7 +1,7 @@
 const { start } = require("../harness.cjs");
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 5).join(" | ").slice(0, 800)); } };
 (async () => {
-  const h = await start({ plan: "pro", expect: ["crmpro.campaign.approve", "crmpro.run.retry"] }); const { page, st } = h; const T = "t1"; const A = h.shop; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " "); let n = 0;
+  const h = await start({ unfold: true, plan: "pro", expect: ["crmpro.campaign.approve", "crmpro.run.retry"] }); const { page, st } = h; const T = "t1"; const A = h.shop; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " "); let n = 0;
   await st.create("products", "p1", T, { tenantId: T, shopId: A, name: "Riz 25kg", price: 1000, cost: 500, category: "Alimentaire" }); await st.create("stock_moves", "m0", T, { tenantId: T, shopId: A, productId: "p1", qty: 1000, kind: "purchase" });
   const cust = async (id, name, extra = {}) => st.create("customers", id, T, { tenantId: T, shopId: A, name, creditBalance: 0, points: 0, annualSpend: 0, consents: "{}", tags: "[]", ...extra });
   const sale = (cid, total, days) => st.create("sales", `s${++n}`, T, { tenantId: T, shopId: A, number: `V-${n}`, total, customerId: cid, cashierId: "u1", status: "paid", payments: JSON.stringify([{ method: "cash", amount: total }]), lines: JSON.stringify([{ productId: "p1", name: "Riz", qty: 2, unitPrice: total / 2 }]), clientId: `c${n}`, soldAt: new Date(Date.now() + days * 864e5).toISOString() });

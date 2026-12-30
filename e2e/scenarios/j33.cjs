@@ -1,7 +1,7 @@
 const { start } = require("../harness.cjs");
 const step = async (name, fn) => { try { await fn(); console.log("OK  ", name); } catch (e) { console.log("FAIL", name, "→", String(e.message).split("\n").slice(0, 4).join(" | ").slice(0, 700)); } };
 (async () => {
-  const h = await start({ plan: "pro", expect: [] }); const { page, st } = h; const T = "t1"; const A = h.shop; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
+  const h = await start({ unfold: true, plan: "pro", expect: [] }); const { page, st } = h; const T = "t1"; const A = h.shop; const txt = async () => (await page.locator("body").innerText()).replace(/\s+/g, " ");
   const tab = (n) => page.getByRole("tab", { name: new RegExp(`^${n.replace(/[()]/g, "\\$&")}( Réservé à une offre supérieure)?$`) }).click(); const wait = (t) => page.waitForSelector(`text=${t}`, { timeout: 10000 });
   const day = (o = 0) => new Date(Date.now() + o * 864e5).toISOString().slice(0, 10);
   await h.call("ic.account.import", { text: "571;Caisse\n701;Ventes\n401;Fournisseurs\n411;Clients\n601;Achats\n241;Matériel\n2841;Amortissements\n681;Dotations" }, A); await h.call("ic.config.save", { config: { methods: { cash: "571", transfer: "" } } }, A);
