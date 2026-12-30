@@ -206,7 +206,7 @@ export function PosPage() {
               <span className="min-w-0 flex-1 w-full flex flex-col items-start gap-1">
                 <span className={`flex w-full items-start justify-between gap-1 font-semibold leading-tight ${narrow ? "text-sm" : ""}`}><span className={narrow ? "line-clamp-2" : ""}>{p.name}</span>{pro && <FavStar on={favs.ids.includes(p.$id)} name={p.name} onClick={() => favs.toggle(p.$id)} />}</span>
                 <span className={`inline-block rounded-full px-2 py-0.5 ${narrow ? "text-[0.6875rem]" : "text-xs"} font-semibold ${!tracked ? "bg-subtle text-soft" : out ? "bg-bad-bg text-bad" : n <= (p.minStock ?? 0) ? "bg-warn-bg text-warn" : "bg-ok-bg text-ok"}`}>{!tracked ? (p.hasVariants ? "Variantes" : "Pack") : out ? "Rupture" : `Stock : ${formatQty(n)}${(p.unit ?? "piece") !== "piece" ? ` ${unitLabel(p.unit).toLowerCase()}` : ""}`}</span>
-                <span className={`block mt-auto pt-1 font-bold text-accent-text ${narrow ? "text-base" : "text-lg"}`}>{p.hasVariants ? `dès ${formatFcfa(Math.min(...(variantsOf(p.$id).length ? variantsOf(p.$id).map((v) => v.price) : [p.price])))}` : formatFcfa(p.price)}</span>
+                <span className="block mt-auto pt-1.5 max-w-full"><span className={`dmp-price ${narrow ? "text-sm" : "text-base"}`}>{p.hasVariants ? `dès ${formatFcfa(Math.min(...(variantsOf(p.$id).length ? variantsOf(p.$id).map((v) => v.price) : [p.price])))}` : formatFcfa(p.price)}</span></span>
                 {p.hasVariants && <span className="block text-xs text-muted">Choisir une variante</span>}
               </span>
             </button>

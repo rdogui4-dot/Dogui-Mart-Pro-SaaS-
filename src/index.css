@@ -193,3 +193,8 @@ aside[aria-label="Espaces"] :focus-visible { outline-color: #ffffff; } /* anneau
   .tabmenu-list [role="tablist"], .tabmenu-list nav { display: flex; flex-direction: column; flex-wrap: nowrap; overflow: visible; gap: 0.25rem; margin: 0; padding: 0; }
   .tabmenu-list [role="tab"], .tabmenu-list nav a, .tabmenu-list nav button, .tabmenu-list [role="tablist"] a { width: 100%; justify-content: flex-start; text-align: left; min-height: 2.75rem; border-radius: 0.5rem; transform: none; box-shadow: none; }
 }
+
+/* Prix en étiquette (tuiles de la caisse) : pointe à gauche et trou d'attache. */
+.dmp-price { position: relative; display: inline-block; max-width: 100%; padding: 0.3rem 0.6rem 0.3rem 1.45rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; background: var(--gold); color: var(--gold-ink); border-radius: 0 0.4rem 0.4rem 0; clip-path: polygon(0.75rem 0, 100% 0, 100% 100%, 0.75rem 100%, 0 50%); }
+.dmp-price::before { content: ""; position: absolute; left: 0.65rem; top: 50%; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--surface); transform: translateY(-50%); }
+@media (forced-colors: active) { .dmp-price { clip-path: none; border: 1px solid; } }
