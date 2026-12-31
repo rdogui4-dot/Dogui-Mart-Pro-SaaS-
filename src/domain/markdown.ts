@@ -10,6 +10,8 @@ export function validPaliers(x: unknown): Palier[] | null {
 }
 /** Palier le plus proche atteint ; `null` hors de la période d'alerte. */
 export const suggestedPct = (daysLeft: number, paliers: Palier[]): number | null => [...paliers].sort((a, b) => a.days - b.days).find((p) => daysLeft <= p.days)?.pct ?? null;
+/** Prix d'une unité démarquée, avec le même arrondi que la Caisse (écran et étiquette). */
+export const reducedPrice = (price: number, pct: number): number => price - markdownDiscount(price, 1, [{ qty: 1, pct }]);
 /** `lots` : dans l'ordre de sortie (celui qui expire en premier d'abord), quantités dans la même unité que `qty`. */
 export function markdownDiscount(amount: number, qty: number, lots: { qty: number; pct: number }[]): number {
   let left = qty, discount = 0;

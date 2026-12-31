@@ -8,8 +8,8 @@ export const LABEL_FORMATS = [
   { id: "r40", label: "Rouleau 40 × 30 mm", w: 40, h: 30, page: null, cols: 1, rows: 1, color: false },
 ] as const;
 export type LabelFormat = (typeof LABEL_FORMATS)[number];
-export type LabelKind = "price" | "product";
-export type LabelItem = { key: string; name: string; price: number; unit?: string; sku?: string; barcode?: string; lot?: string; expiresAt?: string };
+export type LabelKind = "price" | "product" | "markdown";
+export type LabelItem = { key: string; name: string; price: number; unit?: string; sku?: string; barcode?: string; lot?: string; expiresAt?: string; oldPrice?: number; pct?: number };
 export type Shape =
   | { t: "rect"; x: number; y: number; w: number; h: number }
   | { t: "tag"; x: number; y: number; w: number; h: number; color: "orange" | "black" }
@@ -26,6 +26,14 @@ function wrap(s: string, width: number, size: number): string[] {
   return [s.slice(0, at), fit(s.slice(at).trim(), width, size)];
 }
 const dateFr = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+/** Étiquette prix au style étiquette ; rend le bas du dessin. */
+function priceTag(out: Shape[], item: LabelItem, f: LabelFormat, y: number, max: number): number {
+  const x = 2, width = f.w - 4; const text = `${plainMoney(item.price)}${item.unit && item.unit !== "piece" ? ` / ${item.unit}` : ""}`;
+  const size = Math.min(max, (width - 6) / (text.length * 0.6)); const h = size * 1.35;
+  out.push({ t: "tag", x, y: y + 1.2, w: Math.min(width, text.length * size * 0.6 + 6), h, color: f.color ? "orange" : "black" });
+  out.push({ t: "text", x: x + 4.5, y: y + 1.2 + h / 2 + size * 0.35, text, size, bold: true, color: "white" });
+  return y + 1.2 + h;
+}
 
 /** Largeur d'un module dans ce format ; `null` sans code ou code non imprimable. */
 export function moduleWidth(code: string | undefined, f: LabelFormat): number | null {
@@ -35,13 +43,16 @@ export function moduleWidth(code: string | undefined, f: LabelFormat): number | 
 export function layoutLabel(item: LabelItem, kind: LabelKind, f: LabelFormat): Shape[] {
   const out: Shape[] = []; const x = 2, width = f.w - 4;
   const nameSize = f.w >= 50 ? 3.2 : 2.8; let y = 1.5;
-  for (const line of wrap(item.name, width, nameSize)) { y += nameSize; out.push({ t: "text", x, y, text: line, size: nameSize, bold: true }); }
-  if (kind === "price") {
-    const text = `${plainMoney(item.price)}${item.unit && item.unit !== "piece" ? ` / ${item.unit}` : ""}`;
-    const size = Math.min(f.w >= 50 ? 7 : 6, (width - 6) / (text.length * 0.6)); const h = size * 1.35;
-    out.push({ t: "tag", x, y: y + 1.2, w: Math.min(width, text.length * size * 0.6 + 6), h, color: f.color ? "orange" : "black" });
-    out.push({ t: "text", x: x + 4.5, y: y + 1.2 + h / 2 + size * 0.35, text, size, bold: true, color: "white" });
-    y += 1.2 + h;
+  // démarque : une seule ligne de nom, la place va aux deux prix, à la date et au code-barres
+  for (const line of kind === "markdown" ? [fit(item.name, width, nameSize)] : wrap(item.name, width, nameSize)) { y += nameSize; out.push({ t: "text", x, y, text: line, size: nameSize, bold: true }); }
+  if (kind === "price") y = priceTag(out, item, f, y, f.w >= 50 ? 7 : 6);
+  else if (kind === "markdown") {
+    const size = 2.8; const old = plainMoney(item.oldPrice ?? item.price); y += 3.3;
+    out.push({ t: "text", x, y, text: old, size });
+    out.push({ t: "rect", x, y: y - size * 0.34, w: old.length * size * 0.54, h: 0.3 });
+    out.push({ t: "text", x: Math.max(x + old.length * size * 0.54 + 2, f.w - 2 - 12), y, text: `-${item.pct} %`, size: 3.4, bold: true });
+    y = priceTag(out, item, f, y - 0.4, f.w >= 50 ? 6 : 5);
+    if (item.expiresAt) { y += 2.8; out.push({ t: "text", x, y, text: fit(`À consommer avant le ${dateFr(item.expiresAt)}`, width, 2.2), size: 2.2 }); }
   } else {
     const info = [item.sku ? `Réf. ${item.sku}` : "", item.lot ? `Lot ${item.lot}` : "", item.expiresAt ? `Exp. ${dateFr(item.expiresAt)}` : ""].filter(Boolean).join(" · ");
     if (info) { y += 3.2; out.push({ t: "text", x, y, text: fit(info, width, 2.3), size: 2.3 }); }

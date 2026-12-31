@@ -22,6 +22,15 @@ const day = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
     const r = await call("checkout", { clientId: "vente-e2e-demarque", soldAt: new Date().toISOString(), lines: [{ productId: id, qty: 1, seenMarkdown: 500 }], payments: [{ method: "cash", amount: 500 }] }, shop);
     need(r.body.ok, JSON.stringify(r.body));
   });
+  await step("étiquettes : aperçu et PDF au prix de la caisse", async () => {
+    await page.goto(h.url("pertes")); await page.getByRole("combobox", { name: "Section" }).click(); await page.getByRole("button", { name: "Péremption" }).click(); await page.getByRole("button", { name: "Imprimer les étiquettes" }).click();
+    const dialog = page.getByRole("dialog", { name: "Étiquettes de démarque" }); const svg = (await dialog.getByRole("img").textContent()).replace(/\s/g, " ");
+    need(svg.includes("1 000 FCFA") && svg.includes("500 FCFA") && svg.includes("-50 %") && svg.includes("YAO0"), svg);
+    await noOverflow(); await page.waitForTimeout(700); await page.screenshot({ path: path.join(OUT, "demarque-etiquette.png") });
+    await dialog.getByLabel("Format d'impression").selectOption("r40"); await page.waitForTimeout(700); await page.screenshot({ path: path.join(OUT, "demarque-etiquette-40.png") });
+    const [file] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Créer le PDF" }).click()]); await file.saveAs(path.join(OUT, file.suggestedFilename()));
+    need(fs.statSync(path.join(OUT, "etiquettes-demarque-r40.pdf")).size > 500, "pdf vide");
+  });
   await step("retirer la démarque", async () => {
     await page.goto(h.url("pertes")); await page.getByRole("combobox", { name: "Section" }).click(); await page.getByRole("button", { name: "Péremption" }).click(); await page.getByRole("button", { name: "Retirer" }).click(); await page.getByText("démarque retirée", { exact: false }).waitFor();
     need((await call("markdown.till", {}, shop)).body.data.items.length === 0, "till vide");

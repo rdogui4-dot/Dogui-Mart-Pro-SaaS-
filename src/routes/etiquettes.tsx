@@ -3,10 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Printer, Tags } from "lucide-react";
 import { ModuleHeader, Segmented } from "@/components/kit";
 import { Confirm } from "@/components/ui";
+import { LabelPreview } from "@/components/label-preview";
 import { api } from "@/lib/api";
 import { listAll, type Product, type Row, type VariantRow } from "@/lib/data";
 import { useSession } from "@/lib/session";
-import { LABEL_FORMATS, MAX_LABELS, MIN_MODULE_MM, labelSlot, layoutLabel, moduleWidth, type LabelFormat, type LabelItem, type LabelKind } from "@/domain/labels";
+import { LABEL_FORMATS, MAX_LABELS, MIN_MODULE_MM, labelSlot, moduleWidth, type LabelFormat, type LabelItem, type LabelKind } from "@/domain/labels";
 import { formatFcfa } from "@/domain/money";
 import { fromScaled, scaleOf } from "@/domain/quantity";
 
@@ -125,7 +126,7 @@ export function EtiquettesPage() {
       {chosen.length > 0 && (
         <section className="card flex flex-col gap-2">
           <h2 className="font-semibold">Aperçu</h2>
-          <div className="flex flex-wrap gap-3">{chosen.slice(0, 4).map((l) => { const lot = kind === "product" ? lotOf(l) : undefined; return <Preview key={l.key} item={{ ...l, lot: lot?.lotNo, expiresAt: lot?.expiresAt }} kind={kind} f={f} />; })}</div>
+          <div className="flex flex-wrap gap-3">{chosen.slice(0, 4).map((l) => { const lot = kind === "product" ? lotOf(l) : undefined; return <LabelPreview key={l.key} item={{ ...l, lot: lot?.lotNo, expiresAt: lot?.expiresAt }} kind={kind} f={f} />; })}</div>
         </section>
       )}
       {msg && <p className="text-sm text-ok" role="status">{msg}</p>}
@@ -135,15 +136,5 @@ export function EtiquettesPage() {
       <p className="text-xs text-muted">À l'impression, choisissez « taille réelle » (100 %), puis vérifiez une étiquette avec votre lecteur.</p>
       {confirm && <Confirm text={`Un code-barres réservé à votre magasin sera enregistré sur ${noCode.length} article(s) sans code. Les codes existants ne changent pas.`} confirmLabel="Attribuer" onNo={() => setConfirm(false)} onYes={assign} />}
     </div>
-  );
-}
-
-function Preview({ item, kind, f }: { item: LabelItem; kind: LabelKind; f: LabelFormat }) {
-  return (
-    <svg viewBox={`0 0 ${f.w} ${f.h}`} width={f.w * 3.6} className="max-w-full h-auto rounded border border-line bg-white" role="img" aria-label={`Aperçu de l'étiquette ${item.name}`} fontFamily="Helvetica, Arial, sans-serif">
-      {layoutLabel(item, kind, f).map((s, i) => s.t === "rect" ? <rect key={i} x={s.x} y={s.y} width={s.w} height={s.h} fill="#000" />
-        : s.t === "tag" ? <g key={i}><path d={`M${s.x + 3} ${s.y}h${s.w - 3}v${s.h}h${-(s.w - 3)}l-3 ${-s.h / 2}z`} fill={s.color === "orange" ? "#E4572E" : "#000"} /><circle cx={s.x + 2.8} cy={s.y + s.h / 2} r={0.7} fill="#fff" /></g>
-        : <text key={i} x={s.x} y={s.y} fontSize={s.size} fontWeight={s.bold ? 700 : 400} fill={s.color === "white" ? "#fff" : "#000"}>{s.text}</text>)}
-    </svg>
   );
 }

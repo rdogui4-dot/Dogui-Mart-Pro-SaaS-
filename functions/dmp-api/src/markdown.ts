@@ -53,7 +53,7 @@ export async function markdownBoard(store: Store, ctx: Ctx) {
     const variantId = String(l.variantId ?? "");
     const qty = (await lotsWithStock(store, ctx, p.$id, variantId)).find((x) => x.id === l.$id)?.qty ?? 0; if (qty <= 0) continue;
     const v = variantId ? variants.get(variantId) : undefined; const days = daysUntil(String(l.expiresAt), day);
-    items.push({ lotId: l.$id, productId: p.$id, variantId, name: v ? `${p.name} — ${v.label}` : String(p.name), lotNo: String(l.lotNo), expiresAt: String(l.expiresAt).slice(0, 10), days, qty: fromScaled(qty, scaleOf(p)), price: Number((v ?? p).price), cost: Number(l.unitCost || (v ?? p).cost || 0), pct: pctAt(history, l.$id, now), suggested: days < 0 ? null : suggestedPct(days, paliers), bundles: bundles.get(p.$id) ?? [] });
+    items.push({ lotId: l.$id, productId: p.$id, variantId, name: v ? `${p.name} — ${v.label}` : String(p.name), lotNo: String(l.lotNo), expiresAt: String(l.expiresAt).slice(0, 10), days, qty: fromScaled(qty, scaleOf(p)), price: Number((v ?? p).price), barcode: String((v ?? p).barcode ?? ""), unit: String(p.unit ?? ""), cost: Number(l.unitCost || (v ?? p).cost || 0), pct: pctAt(history, l.$id, now), suggested: days < 0 ? null : suggestedPct(days, paliers), bundles: bundles.get(p.$id) ?? [] });
   }
   return { items: items.sort((a, z) => a.days - z.days), paliers };
 }

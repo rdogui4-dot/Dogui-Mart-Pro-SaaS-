@@ -24,3 +24,6 @@ Sans nouvelle table ni colonne ; mêmes droits que la démarque (formules avec l
 - Sur plusieurs unités, l'arrondi se fait sur la ligne : l'écart avec la somme des étiquettes peut atteindre quelques francs.
 - Un tarif spécial (client, quantité) change le prix de base : l'étiquette montre le prix catalogue.
 - Lecture sur papier à essayer avec l'imprimante du commerçant.
+
+## Réalisé
+Branche `claude/etiquettes-demarque` : plan ci-dessus, et prix de l'écran Péremption aligné sur la Caisse (`reducedPrice`). Essayé à l'écran et en PDF ; impression et lecture sur papier à essayer par le commerçant.
