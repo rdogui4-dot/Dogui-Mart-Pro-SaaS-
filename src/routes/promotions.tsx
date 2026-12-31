@@ -20,6 +20,7 @@ import { FAMILIES, LOYALTY_TIERS, PROMO_KINDS, PROMO_SCOPES, STATUS_LABEL, utcTo
 import { CUSTOMER_CATEGORIES } from "@/domain/pricing";
 import { useSubscription } from "./subscription-core";
 import { FAMILY_LABEL, ItemPicker, ProLock, TONE, fmtDate, usePromoList, type ListData, type PromoView } from "./promo-shared";
+import { PromoLabels } from "./promo-labels";
 import { AnalyticsTab, CalendarTab, CouponsTab, JournalTab, RecosTab, SettingsTab } from "./promo-pro";
 
 type UsageRow = Row<{ promotionId: string; saleNumber?: string; customerId?: string; discount: number; baseAmount?: number; finalAmount?: number; usedAt?: string; code?: string; family?: string }>;
@@ -263,7 +264,7 @@ function PromotionForm({ d, pro, initial, prefill, products, onClose, onSaved }:
 
 function PromotionDetail({ d, p, pro, products, onClose, onEdit, onChanged }: { d: ListData; p: PromoView; pro: boolean; products: { $id: string; name: string }[]; onClose: () => void; onEdit: () => void; onChanged: () => void }) {
   const { session } = useSession(); const s = session!; const tz = d.tz; const st = p.effective; const own = !p.foreign;
-  const [ask, setAsk] = useState<null | "enabled" | "suspended" | "ended" | "delete">(null); const [err, setErr] = useState(""); const [lv, setLv] = useState(p.localValue !== undefined ? String(p.localValue) : ""); const [lb, setLb] = useState(p.localBudget !== undefined ? String(p.localBudget) : "");
+  const [ask, setAsk] = useState<null | "enabled" | "suspended" | "ended" | "delete">(null); const [labels, setLabels] = useState(false); const [err, setErr] = useState(""); const [lv, setLv] = useState(p.localValue !== undefined ? String(p.localValue) : ""); const [lb, setLb] = useState(p.localBudget !== undefined ? String(p.localBudget) : "");
   const usage = useQuery({ queryKey: ["promotion-usage", p.id], enabled: own, queryFn: () => list<UsageRow>("promotion_usage", s, [Query.equal("promotionId", p.id), Query.orderDesc("usedAt")], 200) });
   const act = useMutation({
     mutationFn: async (a: "enabled" | "suspended" | "ended" | "delete") => (a === "delete" ? api(s, "promotion.delete", { id: p.id }) : api(s, "promotion.status", { id: p.id, to: a })),
@@ -292,6 +293,8 @@ function PromotionDetail({ d, p, pro, products, onClose, onEdit, onChanged }: { 
         {p.status === "enabled" && <button className="btn-ghost" onClick={() => setAsk("suspended")}>Suspendre</button>}{(p.status === "enabled" || p.status === "suspended") && <button className="btn-ghost" onClick={() => setAsk("ended")}>Terminer maintenant</button>}
         {p.status !== "ended" && <button className="btn-ghost flex items-center gap-1" onClick={onEdit}><Pencil size={14} />Modifier</button>}{!p.uses && <button className="btn-ghost !text-bad flex items-center gap-1" onClick={() => setAsk("delete")}><Trash2 size={14} />Supprimer</button>}
       </div>}
+      {(st === "active" || st === "scheduled") && !p.frozen && <button className="btn-ghost text-sm self-start" onClick={() => setLabels(true)}>Imprimer les étiquettes</button>}
+      {labels && <PromoLabels d={d} p={p} onClose={() => setLabels(false)} />}
       {pro && (p.storeScope !== "this" || p.foreign) && p.status !== "draft" && <section className="card flex flex-col gap-2"><h3 className="font-semibold text-sm">Autorisation locale — {shopName(s.shopId)}</h3>
         <div className="flex gap-2 flex-wrap"><button className="btn-ghost !py-1 text-sm" onClick={() => rule.mutate({ shopId: s.shopId, enabled: !p.localEnabled, value: p.localValue, budget: p.localBudget })}>{p.localEnabled ? "Suspendre dans ce magasin" : "Réactiver dans ce magasin"}</button></div>
         {p.family !== "tiers" && p.family !== "bogo" && <div className="grid grid-cols-2 gap-2"><label className="text-xs text-muted">{p.kind === "percent" ? "Pourcentage local" : p.kind === "price" ? "Prix local" : "Montant local"}<input className="input mt-1" inputMode="numeric" value={lv} onChange={(e) => setLv(e.target.value)} /></label><label className="text-xs text-muted">Budget local (FCFA)<input className="input mt-1" inputMode="numeric" value={lb} onChange={(e) => setLb(e.target.value)} /></label></div>}
@@ -302,8 +305,8 @@ function PromotionDetail({ d, p, pro, products, onClose, onEdit, onChanged }: { 
         {usage.isLoading ? <p className="text-sm text-muted">Chargement…</p> : !rows.length ? <p className="text-sm text-muted">Aucune utilisation pour le moment.</p> : rows.map((r) => <div key={r.$id} className="flex justify-between gap-2 text-sm border-t border-[var(--line)] pt-1"><span>{r.saleNumber ?? "—"}<span className="text-xs text-muted block">{r.usedAt ? fmtDate(r.usedAt, tz) : ""}</span></span><span className="text-right">−{formatFcfa(r.discount)}<span className="text-xs text-muted block">{formatFcfa(r.finalAmount ?? 0)} encaissé</span></span></div>)}</>}
       {!pro && p.advanced && own && <ProLock what="Pour modifier ou réactiver cette campagne avancée." />}
       {ask === "enabled" && <Confirm text={p.status === "draft" ? `Activer « ${p.name} » ? Elle s'appliquera automatiquement aux ventes dès le ${fmtDate(p.startAt, tz)} (programmée si cette date est future).` : `Reprendre « ${p.name} » ?`} confirmLabel="Confirmer" onNo={() => setAsk(null)} onYes={() => act.mutate("enabled")} />}
-      {ask === "suspended" && <Confirm text={`Suspendre « ${p.name} » ? Elle ne sera plus appliquée tant que vous ne la reprenez pas.`} confirmLabel="Suspendre" onNo={() => setAsk(null)} onYes={() => act.mutate("suspended")} />}
-      {ask === "ended" && <Confirm danger text={`Terminer « ${p.name} » maintenant ? Cette action est définitive (l'historique est conservé).`} confirmLabel="Terminer" onNo={() => setAsk(null)} onYes={() => act.mutate("ended")} />}
+      {ask === "suspended" && <Confirm text={`Suspendre « ${p.name} » ? Elle ne sera plus appliquée tant que vous ne la reprenez pas. Retirez ses étiquettes du rayon.`} confirmLabel="Suspendre" onNo={() => setAsk(null)} onYes={() => act.mutate("suspended")} />}
+      {ask === "ended" && <Confirm danger text={`Terminer « ${p.name} » maintenant ? Cette action est définitive (l'historique est conservé). Retirez ses étiquettes du rayon.`} confirmLabel="Terminer" onNo={() => setAsk(null)} onYes={() => act.mutate("ended")} />}
       {ask === "delete" && <Confirm danger text={`Supprimer « ${p.name} » ? Possible seulement parce qu'elle n'a jamais été utilisée.`} confirmLabel="Supprimer" onNo={() => setAsk(null)} onYes={() => act.mutate("delete")} />}
     </Sheet>
   );

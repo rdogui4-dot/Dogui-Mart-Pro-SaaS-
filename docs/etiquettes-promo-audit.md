@@ -20,3 +20,6 @@ Sans nouvelle table ni colonne ; mêmes droits et formules que les Promotions.
 ## Limites
 - Une étiquette imprimée ne disparaît pas seule à la fin de la promotion : la date imprimée informe le client.
 - Une autre promotion prioritaire ou un tarif spécial peut donner un prix différent à la Caisse.
+
+## Réalisé
+Branche `claude/etiquettes-promo` : bouton « Imprimer les étiquettes » sur une promotion active ou programmée (`src/domain/promo-labels.ts`). Essayé à l'écran et en PDF ; impression sur papier à essayer par le commerçant.
