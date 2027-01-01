@@ -1,6 +1,9 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryStore } from "./memory-store";
 import { handle } from "./main";
+
+// Les jeux d'essai datent des pièces de quelques jours : on se place le 15 du mois pour qu'ils restent dans la période mesurée.
+const today = new Date(); vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true, now: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 15, 12)) });
 
 class DatedStore extends MemoryStore { override async create(t: string, id: string, tenant: string, d: Record<string, unknown>) { return super.create(t, id, tenant, { $createdAt: new Date().toISOString(), ...d }); } }
 const T = "tenantcrm001";
