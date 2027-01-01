@@ -6,6 +6,9 @@ import { formatFcfa } from "@/domain/money";
 import { MAX_MARKDOWN, reducedPrice, type Palier } from "@/domain/markdown";
 import { LABEL_FORMATS, MAX_LABELS, MIN_MODULE_MM, moduleWidth, type LabelFormat, type LabelItem } from "@/domain/labels";
 import { LabelPreview } from "@/components/label-preview";
+import { Segmented } from "@/components/kit";
+import { Posters } from "@/components/posters";
+import { markdownPoster } from "@/domain/poster";
 import { Sheet } from "@/components/ui";
 
 export type Spoiled = { lotId: string; productId: string; variantId: string; qty: number };
@@ -63,7 +66,7 @@ function Lot({ item, onSpoiled, onDone }: { item: Item; onSpoiled: (x: Spoiled) 
 function Labels({ item, onClose }: { item: Item; onClose: () => void }) {
   const weighed = !!item.unit && item.unit !== "piece";
   const [formatId, setFormatId] = useState<string>(LABEL_FORMATS[0].id); const [count, setCount] = useState(String(weighed ? 1 : Math.min(MAX_LABELS, Math.max(1, Math.floor(item.qty)))));
-  const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState(""); const [model, setModel] = useState<"label" | "poster">("label");
   const f: LabelFormat = LABEL_FORMATS.find((x) => x.id === formatId) ?? LABEL_FORMATS[0]; const n = Number(count);
   const label: LabelItem = { key: item.lotId, name: item.name, price: reducedPrice(item.price, item.pct), oldPrice: item.price, pct: item.pct, unit: item.unit, barcode: item.barcode || undefined, expiresAt: item.expiresAt };
   const printable = !!label.barcode && (moduleWidth(label.barcode, f) ?? 0) >= MIN_MODULE_MM;
@@ -75,6 +78,8 @@ function Labels({ item, onClose }: { item: Item; onClose: () => void }) {
   return (
     <Sheet title="Étiquettes de démarque" onClose={onClose}>
       <div className="flex flex-col gap-3">
+        <Segmented label="Modèle" value={model} onChange={setModel} options={[["label", "Petite étiquette"], ["poster", "Grande affichette"]]} />
+        {model === "poster" ? <Posters posters={[markdownPoster(item)]} /> : <>
         <LabelPreview item={label} kind="markdown" f={f} />
         <label className="flex flex-col gap-1 text-sm">Format d'impression<select className="input" value={formatId} onChange={(e) => setFormatId(e.target.value)}>{LABEL_FORMATS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
         <label className="flex flex-col gap-1 text-sm">Nombre d'étiquettes<input className="input" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, ""))} /></label>
@@ -83,6 +88,7 @@ function Labels({ item, onClose }: { item: Item; onClose: () => void }) {
         {err && <p className="text-sm text-bad" role="alert">{err}</p>}
         <button type="button" className="btn" disabled={busy || !n || n > MAX_LABELS} onClick={print}>Créer le PDF</button>
         <p className="text-xs text-muted">Imprimez en « taille réelle » (100 %). Prix catalogue : un tarif spécial client change le montant à la Caisse.</p>
+        </>}
       </div>
     </Sheet>
   );
