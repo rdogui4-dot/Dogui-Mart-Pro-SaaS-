@@ -1,15 +1,23 @@
-# « Coup de Dogui » : grande affichette de promotion
+# Grandes affichettes de promotion
 
-Date : 2027-01-01. Maquette proposée au propriétaire ; aucun code écrit.
+Date : 2027-01-01. Noms choisis par le propriétaire ; règles de choix à valider ; aucun code écrit. Les étiquettes actuelles ne changent pas.
 
 ## Demande
-Garder les étiquettes actuelles et ajouter un second modèle, plus grand, aux couleurs de Dogui Mart, avec un nom original qui attire le client.
+Un second modèle, plus grand, aux couleurs de Dogui Mart, sans le mot « Dogui » ni logo.
 
-## Plan (un seul lot)
-1. Nom proposé : « Coup de Dogui » (autres : « Le Bon Plan Dogui », « Pépite Dogui »).
-2. Formats : A6, 105 × 148 mm, 4 par feuille A4 (conseillé) ; A5, 148 × 210 mm, 2 par feuille.
-3. Contenu : bandeau vert avec le nom et la remise, article, ancien prix barré, prix en très grand sur étiquette orange, économie en FCFA, date limite, code-barres, nom de la boutique. Police Dogui Sans.
-4. Disponible sur les promotions et sur les démarques de péremption, au choix à côté du modèle actuel. Mêmes règles et mêmes prix.
+| Titre | Quand |
+|---|---|
+| PRIX CHOC | promotion de longue durée |
+| FLASH | promotion de courte durée |
+| COUP SÛR | baisse de 50 à 70 % |
+| SUPER DEAL | remise sur le panier |
 
-## Limites
-- Imprimante couleur et feuille A4 nécessaires ; pas d'impression sur rouleau.
+## Règles proposées (à valider)
+- Courte durée : 7 jours au plus, du début à la fin ; longue au-delà.
+- Priorité : COUP SÛR l'emporte sur la durée dès 50 %, y compris au-delà de 70 %.
+- Démarque de péremption : COUP SÛR dès 50 %, sinon FLASH.
+- SUPER DEAL : affiche la remise et le panier minimum, sans prix d'article ni code-barres ; seulement pour les offres ouvertes à tous, sans coupon.
+- Le titre est choisi automatiquement.
+
+## Formats
+A6 (105 × 148 mm, 4 par A4) et A5 (2 par A4). Imprimante couleur.
