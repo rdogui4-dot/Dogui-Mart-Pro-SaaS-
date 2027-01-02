@@ -7,6 +7,7 @@ import { formatFcfa } from "@/domain/money";
 import { isLow } from "@/domain/stock";
 import { isVirtualBundle } from "@/domain/bundles";
 import { Query } from "@/lib/appwrite";
+import { api } from "@/lib/api";
 import { list, qtyOf, variantQty } from "@/lib/data";
 import { can, useSession } from "@/lib/session";
 import { stateLabel } from "@/domain/reminders";
@@ -24,6 +25,7 @@ import { MasterBriefing, MasterReminder } from "./master";
 import { useProductsAll, useStockLevels, useVariantsAll } from "@/lib/queries";
 
 type Sale = { total: number; status: string; soldAt: string };
+type Prices = { allowed: boolean; below?: number; review?: number; due?: number; watch?: number };
 const greeting = () => { const h = new Date().getHours(); return h < 6 ? "Bonne nuit" : h < 18 ? "Bonjour" : "Bonsoir"; };
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); };
 
@@ -43,6 +45,16 @@ export function HomePage() {
     ...(stock.data?.variants ?? []).filter((v) => !v.archived).flatMap((v) => { const p = prods.find((x) => x.$id === v.productId); return p?.hasVariants ? [{ id: v.$id, name: `${p.name} — ${v.label}`, qty: variantQty(stock.data?.levels, v, p.qtyScale ?? 0), min: v.minStock ?? 0 }] : []; }),
   ].filter((x) => isLow(x.qty, x.min)).sort((a, b) => a.qty - b.qty);
   const ent = sub.data?.entitlement; const plan = ent?.plan.id;
+  // Alertes de prix : rien tant qu'elles ne sont pas lues (jamais de « 0 » supposé), rien sans droit sur les prix.
+  const prices = useQuery({ queryKey: ["price-summary", s.shopId], enabled: canStock && s.role !== "viewer" && !!plan && planAllows(plan, "articles"), queryFn: () => api<Prices>(s, "price.summary"), retry: 0, staleTime: 60_000 });
+  const pr = prices.data?.allowed ? prices.data : undefined;
+  const priceLines = [
+    { n: pr?.below ?? 0, text: "vendu(s) sous le coût", tag: "Perte", cls: "bg-bad-bg text-bad" },
+    { n: pr?.review ?? 0, text: "prix à revoir", tag: "Prix", cls: "bg-warn-bg text-warn" },
+    { n: pr?.due ?? 0, text: "prix programmé(s) à confirmer", tag: "Prix", cls: "bg-warn-bg text-warn" },
+    { n: pr?.watch ?? 0, text: "promotion(s) ou tarif(s) à vérifier", tag: "Prix", cls: "bg-warn-bg text-warn" },
+  ].filter((x) => x.n > 0);
+  const todo = low.length + priceLines.reduce((a, x) => a + x.n, 0);
   const shopName = s.shops.find((x) => x.id === s.shopId)?.name;
   const quick = [
     { to: planVisible("/articles", plan) ? "/articles" : "/stock", label: "Ajouter un article", icon: PackagePlus, ok: can(s, "stock") },
@@ -75,10 +87,11 @@ export function HomePage() {
           </nav>}
         </div>
         <div className="flex flex-col gap-4 min-w-0">
-          {can(s, "stock") && low.length > 0 && (
+          {can(s, "stock") && todo > 0 && (
             <section aria-label="À traiter" className="card flex flex-col">
-              <h2 className="flex items-center justify-between font-bold">À traiter<span className="text-sm rounded-full bg-warn-bg text-warn px-2.5">{low.length}</span></h2>
-              <ul>{low.slice(0, 4).map((x) => <li key={x.id} className="border-t border-line first:border-t-0"><Link to="/stock" className="flex items-center gap-3 py-2.5">
+              <h2 className="flex items-center justify-between font-bold">À traiter<span className="text-sm rounded-full bg-warn-bg text-warn px-2.5">{todo}</span></h2>
+              <ul>{priceLines.map((x) => <li key={x.text} className="border-t border-line first:border-t-0"><Link to="/tarifs" className="flex items-center gap-3 py-2.5 min-h-11">
+                <b className="flex-1 min-w-0">{x.n} {x.text}</b><span className={`text-xs font-bold rounded-full px-2.5 py-1 whitespace-nowrap ${x.cls}`}>{x.tag}</span></Link></li>)}{low.slice(0, 4).map((x) => <li key={x.id} className="border-t border-line first:border-t-0"><Link to="/stock" className="flex items-center gap-3 py-2.5">
                 <span className="flex-1 min-w-0"><b className="block truncate">{x.name}</b><span className="text-xs text-muted">Reste {formatQty(x.qty)}, seuil {formatQty(x.min)}</span></span>
                 <span className={`text-xs font-bold rounded-full px-2.5 py-1 whitespace-nowrap ${x.qty <= 0 ? "bg-bad-bg text-bad" : "bg-warn-bg text-warn"}`}>{x.qty <= 0 ? "Rupture" : "Stock bas"}</span></Link></li>)}</ul>
               {low.length > 4 && <Link to="/stock" className="text-sm text-accent-text underline self-start">Voir les {low.length} articles à réapprovisionner</Link>}

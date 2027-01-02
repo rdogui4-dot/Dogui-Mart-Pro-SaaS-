@@ -10,6 +10,7 @@ import { masterEntitlement, needMaster } from "./master";
 import { aiMode } from "./master-chat";
 import { recoList } from "./master-reco";
 import { shopStock } from "./stock-biz";
+import { priceSummary } from "./tarifs";
 import { HttpError, type Ctx, type Store } from "./store";
 
 type Unavailable = { section: string; reason: string };
@@ -31,6 +32,7 @@ export async function home(store: Store, ctx: Ctx) {
   const treasury = await sect("Trésorerie", async () => { const v = accountsView(await finView(store, ctx)); const acc = v.accounts.filter((a) => a.configured && a.balance !== null); return acc.length ? { balance: acc.reduce((s, a) => s + (a.balance ?? 0), 0), accounts: acc.length } : null; }, { module: "accounting", feature: "finBusiness" });
   const debts = await sect("Échéances", async () => { const d = await dues(store, ctx); return { overdue: d.payables.overdue, dueSoon: d.payables.dueSoon }; }, { module: "accounting", feature: "finBusiness" });
   const pendingExp = await sect("Dépenses", async () => (await store.scan("expenses", { ...MIN(ctx), status: "pending" }, { maxRows: 2000 })).rows.length, { feature: "expenses" });
+  const prices = await sect("Prix", () => priceSummary(store, ctx), { feature: "articles" });
   const top = await sect("Meilleur article", async () => { const from = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString(); const sales = (await store.scan("sales", { ...MIN(ctx), status: "paid" }, { range: { field: "soldAt", from, to: new Date(Date.now() + 864e5).toISOString() }, maxRows: 50_000 })).rows;
     const by = new Map<string, { name: string; revenue: number; cost: number; costKnown: boolean }>(); for (const s of sales) for (const l of parse<{ productId?: string; name?: string; qty: number; unitPrice: number; unitCost?: number }[]>(s.lines, [])) { const k = String(l.productId ?? l.name ?? ""); if (!k) continue; const e = by.get(k) ?? { name: String(l.name ?? k), revenue: 0, cost: 0, costKnown: true }; e.revenue += lineTotal(l as never); if (l.unitCost) e.cost += l.unitCost * l.qty; else e.costKnown = false; by.set(k, e); }
     const best = [...by.values()].sort((a, b) => b.revenue - a.revenue)[0]; return best ? { name: best.name, revenue: Math.round(best.revenue), marginPct: best.costKnown && best.revenue > 0 ? Math.round(((best.revenue - best.cost) / best.revenue) * 1000) / 10 : null } : null; }, { module: "reports" });
@@ -44,6 +46,12 @@ export async function home(store: Store, ctx: Ctx) {
   const alerts: Alert[] = [];
   if (stock?.out.length) alerts.push({ id: "out", level: "critical", text: `Rupture : ${stock.out.slice(0, 3).join(", ")}${stock.out.length > 3 ? ` et ${stock.out.length - 3} autre(s)` : ""}.`, link: "/stock" });
   if (stock?.low.length) alerts.push({ id: "low", level: "warning", text: `Stock faible : ${stock.low.slice(0, 3).join(", ")}${stock.low.length > 3 ? ` et ${stock.low.length - 3} autre(s)` : ""}.`, link: "/stock" });
+  if (prices?.allowed) {
+    if (prices.below) alerts.push({ id: "below", level: "critical", text: `${prices.below} article(s) vendu(s) sous le coût.`, link: "/tarifs" });
+    if (prices.review) alerts.push({ id: "review", level: "warning", text: `${prices.review} prix à revoir après un changement de coût.`, link: "/tarifs" });
+    if (prices.due) alerts.push({ id: "due", level: "warning", text: `${prices.due} prix programmé(s) à confirmer.`, link: "/tarifs" });
+    if (prices.watch) alerts.push({ id: "watch", level: "info", text: `${prices.watch} promotion(s), tarif(s) ou bundle(s) à vérifier.`, link: "/tarifs" });
+  }
   if (debts && debts.overdue > 0) alerts.push({ id: "overdue", level: "critical", text: `Dettes fournisseurs et dépenses en retard : ${fr(debts.overdue)} F.`, link: "/finance" });
   if (debts && debts.dueSoon > 0) alerts.push({ id: "soon", level: "warning", text: `Échéances à payer sous 30 jours : ${fr(debts.dueSoon)} F.`, link: "/finance" });
   if (cur && prev && prev.expenses > 0 && cur.expenses > prev.expenses * 1.05) alerts.push({ id: "exp", level: "info", text: `Dépenses en hausse : +${fr(((cur.expenses - prev.expenses) / prev.expenses) * 100)} % par rapport au mois précédent.`, link: "/depenses" });

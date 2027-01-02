@@ -28,7 +28,7 @@ export function TarifsPage() {
   const delegates = useQuery({ queryKey: ["price-delegates", s.shopId], enabled: owner, queryFn: () => api<{ staff: Delegate[] }>(s, "price.delegate.list"), retry: 0 });
   const setDelegate = useMutation({ mutationFn: (d: { userId: string; on: boolean }) => api(s, "price.delegate.set", d), onSettled: async (_, __, d) => { await qc.invalidateQueries({ queryKey: ["price-delegates", s.shopId] }); setClicked(({ [d.userId]: _done, ...rest }) => rest); } });
   const [tab, setTab] = useState<Tab>("review"); const [msg, setMsg] = useState(""); const [clicked, setClicked] = useState<Record<string, boolean>>({}); // la case suit le clic tout de suite
-  const done = (text: string) => { setMsg(text); void qc.invalidateQueries({ queryKey: ["price-reviews", s.shopId] }); void qc.invalidateQueries({ queryKey: ["products"] }); void qc.invalidateQueries({ queryKey: ["products-all", s.shopId] }); };
+  const done = (text: string) => { setMsg(text); void qc.invalidateQueries({ queryKey: ["price-summary", s.shopId] }); void qc.invalidateQueries({ queryKey: ["price-reviews", s.shopId] }); void qc.invalidateQueries({ queryKey: ["products"] }); void qc.invalidateQueries({ queryKey: ["products-all", s.shopId] }); };
   return (
     <div className="flex flex-col gap-4">
       <ModuleHeader icon={Tag} title="Gestion Tarifaire" subtitle="Prix à revoir, tarifs, historique et règles" />

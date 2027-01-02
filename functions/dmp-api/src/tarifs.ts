@@ -179,16 +179,33 @@ export async function revertPrice(store: Store, ctx: Ctx, b: { id?: string }) {
 }
 
 // ---------------------------------------------------------------- à surveiller (lecture seule : promotions, bundles et tarifs gardent leurs modules)
-export type Watch = { kind: "loss" | "promo" | "tariff" | "bundle"; name: string; text: string; to: string };
+export type Watch = { kind: "loss" | "promo" | "tariff" | "bundle"; name: string; text: string; to: string; /** vendu sous son coût */ below?: boolean };
 const fcfa = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} FCFA`;
 export async function listPriceWatch(store: Store, ctx: Ctx) {
   await gate(store, ctx);
+  const items = await watchItems(store, ctx);
+  return { items: items.slice(0, 50), total: items.length };
+}
+
+/** Résumé pour l'Accueil et MASTER (lecture seule) : un article vu par deux sources n'est compté qu'une fois. */
+export async function priceSummary(store: Store, ctx: Ctx) {
+  await needFeature(store, ctx, "articles");
+  if ((await priceRole(store, ctx)) === "none") return { allowed: false as const };
+  const reviews = (await listPriceReviews(store, ctx)).items; const watch = await watchItems(store, ctx);
+  const below = new Set<string>([...watch.filter((w) => w.below).map((w) => w.name), ...reviews.filter((r) => r.reason === "loss").map((r) => String(r.name))]);
+  const review = new Set(reviews.map((r) => String(r.name)).filter((n) => !below.has(n)));
+  const other = new Set(watch.map((w) => w.name).filter((n) => !below.has(n) && !review.has(n)));
+  const due = (await listScheduled(store, ctx)).items.filter((i) => i.due).length;
+  return { allowed: true as const, below: below.size, review: review.size, due, watch: other.size };
+}
+
+async function watchItems(store: Store, ctx: Ctx): Promise<Watch[]> {
   const products = (await store.scan("products", scope(ctx))).rows.filter((p) => !p.archived);
   const variants = (await store.scan("article_variants", scope(ctx))).rows.filter((v) => !v.archived);
   const byId = new Map(products.map((p) => [p.$id, p])); const variantById = new Map(variants.map((v) => [v.$id, v]));
   const targets = products.filter((p) => p.kind !== "bundle").flatMap((p) => (p.hasVariants ? variants.filter((v) => v.productId === p.$id) : [null]).map((v) => ({ p, v, t: (v ?? p) as Row, name: v ? `${p.name} — ${v.label}` : String(p.name) })));
   const items: Watch[] = [];
-  for (const { t, name } of targets) if (Number(t.cost ?? 0) > 0 && Number(t.price) < Number(t.cost)) items.push({ kind: "loss", name, text: `Vendu ${fcfa(Number(t.price))} pour un coût de ${fcfa(Number(t.cost))}.`, to: "/articles" });
+  for (const { t, name } of targets) if (Number(t.cost ?? 0) > 0 && Number(t.price) < Number(t.cost)) items.push({ kind: "loss", below: true, name, text: `Vendu ${fcfa(Number(t.price))} pour un coût de ${fcfa(Number(t.cost))}.`, to: "/articles" });
   const promos = await loadEnabledPromotions(store, ctx);
   if (promos.length) {
     const hit = targets.filter(({ p, v }) => promos.some((x) => (x.category && x.category === p.category) || x.itemIds.some((k) => k === p.$id || k === v?.$id || k === `sku:${p.sku}`))).slice(0, 100);
@@ -197,7 +214,7 @@ export async function listPriceWatch(store: Store, ctx: Ctx) {
       const fixed = promos.find((x) => x.kind === "price" && (x.family ?? "simple") === "simple" && Date.parse(x.startAt) <= Date.now() && Date.parse(x.endAt) > Date.now() && x.value >= price && x.itemIds.some((k) => k === p.$id || k === v?.$id || k === `sku:${p.sku}`));
       if (fixed) { items.push({ kind: "promo", name, text: `La promotion « ${fixed.name} » (${fcfa(fixed.value)}) ne réduit plus le prix normal de ${fcfa(price)}.`, to: "/promotions" }); continue; }
       const off = await promoOff(store, ctx, p, v, price, new Date());
-      if (off > 0 && cost > 0 && price >= cost && price - off < cost) items.push({ kind: "promo", name, text: `Après promotion : ${fcfa(price - off)}, sous le coût de ${fcfa(cost)}.`, to: "/promotions" });
+      if (off > 0 && cost > 0 && price >= cost && price - off < cost) items.push({ kind: "promo", below: true, name, text: `Après promotion : ${fcfa(price - off)}, sous le coût de ${fcfa(cost)}.`, to: "/promotions" });
     }
   }
   const rules = (await store.scan("article_price_rules", scope(ctx))).rows.filter((r) => r.active !== false && (!r.endsAt || Date.parse(String(r.endsAt)) > Date.now()));
@@ -214,10 +231,10 @@ export async function listPriceWatch(store: Store, ctx: Ctx) {
     });
     if (!parts.length) continue;
     const price = Number(b.price), cost = Math.round(parts.reduce((s, l) => s + l.cost * l.qty, 0)), separate = bundleGross(parts);
-    if (cost > 0 && price < cost) items.push({ kind: "bundle", name: String(b.name), text: `Bundle vendu ${fcfa(price)} pour un coût de ${fcfa(cost)}.`, to: "/bundles" });
+    if (cost > 0 && price < cost) items.push({ kind: "bundle", below: true, name: String(b.name), text: `Bundle vendu ${fcfa(price)} pour un coût de ${fcfa(cost)}.`, to: "/bundles" });
     else if (price > separate) items.push({ kind: "bundle", name: String(b.name), text: `Bundle à ${fcfa(price)}, plus cher que ses articles séparés (${fcfa(separate)}).`, to: "/bundles" });
   }
-  return { items: items.slice(0, 50), total: items.length };
+  return items;
 }
 
 // ---------------------------------------------------------------- prix programmés (jamais appliqués seuls : une confirmation à la date prévue)

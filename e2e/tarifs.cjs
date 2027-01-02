@@ -18,6 +18,13 @@ const need = (ok, what) => { if (!ok) throw new Error(what); };
     need(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "débordement");
     await page.screenshot({ path: path.join(OUT, "tarifs.png"), fullPage: true });
   });
+  await step("Accueil : l'alerte de prix apparaît dans « À traiter » et ouvre Gestion Tarifaire", async () => {
+    await page.goto(h.url("")); const todo = page.getByRole("region", { name: "À traiter" });
+    await todo.getByRole("link", { name: /1 prix à revoir/ }).waitFor();
+    need(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "débordement");
+    await page.screenshot({ path: path.join(OUT, "accueil-prix.png") });
+    await todo.getByRole("link", { name: /1 prix à revoir/ }).click(); await page.getByText("Coût en hausse").waitFor();
+  });
   await step("le propriétaire désigne un délégué", async () => {
     await tab("Règles"); await page.getByLabel("Awa (stock)").check(); await page.waitForTimeout(800);
     need(String(st.rows("staff").find((s) => s.$id === "mag").posRights).includes("price"), "droit non enregistré");

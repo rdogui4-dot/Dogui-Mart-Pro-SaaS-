@@ -4,7 +4,7 @@ import { lossReport } from "./losses-report";
 import { damagedClose, damagedCreate, damagedList, damagedReceipts, damagedTill } from "./damaged";
 import { markdownBoard, markdownTill, savePaliers, setMarkdown } from "./markdown";
 import { declareLoss, decideLoss, listLossDelegates, listLosses, saveLossThreshold, setLossDelegate } from "./losses";
-import { applyBulk, decidePriceReview, decideScheduled, listPriceWatch, priceReport, listScheduled, schedulePrice, getPriceSettings, listPriceDelegates, listPriceHistory, listPriceReviews, previewBulk, revertPrice, savePriceSettings, setPriceDelegate } from "./tarifs";
+import { applyBulk, decidePriceReview, decideScheduled, listPriceWatch, priceSummary, priceReport, listScheduled, schedulePrice, getPriceSettings, listPriceDelegates, listPriceHistory, listPriceReviews, previewBulk, revertPrice, savePriceSettings, setPriceDelegate } from "./tarifs";
 import { assignBarcode, markLabelsPrinted, pendingLabels } from "./labels";
 import { aiUsage as meUsage, evalRun as meEval } from "./master-eval";
 import { activityList } from "./activity";
@@ -237,7 +237,7 @@ export const ACTIONS = {
   checkout: (s: Store, c: Ctx, b: CheckoutInput) => checkout(s, c, b),
   "article.labels.pending": (s: Store, c: Ctx) => pendingLabels(s, c), "article.labels.printed": (s: Store, c: Ctx, b: { keys?: unknown }) => markLabelsPrinted(s, c, b),
   "price.report": (s: Store, c: Ctx, b: { days?: unknown }) => priceReport(s, c, b),
-  "price.watch": (s: Store, c: Ctx) => listPriceWatch(s, c), "price.schedule.list": (s: Store, c: Ctx) => listScheduled(s, c),
+  "price.watch": (s: Store, c: Ctx) => listPriceWatch(s, c), "price.summary": (s: Store, c: Ctx) => priceSummary(s, c), "price.schedule.list": (s: Store, c: Ctx) => listScheduled(s, c),
   "price.schedule.save": (s: Store, c: Ctx, b: Parameters<typeof schedulePrice>[2]) => schedulePrice(s, c, b), "price.schedule.decide": (s: Store, c: Ctx, b: Parameters<typeof decideScheduled>[2]) => decideScheduled(s, c, b),
   "article.barcode.assign": (s: Store, c: Ctx, b: { productId?: string; variantId?: string }) => assignBarcode(s, c, b),
   "price.review.list": (s: Store, c: Ctx) => listPriceReviews(s, c), "price.review.decide": (s: Store, c: Ctx, b: Parameters<typeof decidePriceReview>[2]) => decidePriceReview(s, c, b),

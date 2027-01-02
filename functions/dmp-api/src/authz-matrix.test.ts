@@ -18,6 +18,7 @@ const PLATFORM_ALL = ALL.filter((a) => a.startsWith("platform."));
 const SHOP_ACTIONS = TENANT_ACTIONS.filter((a) => !TENANT_LEVEL.has(a));
 /** Actions qu'aucune sonde générique ne refuse : contrôle fait APRÈS la validation de la charge, ou accès voulu pour tout membre. Chacune a son test dédié plus bas. */
 const EXEMPTES: Record<string, string> = {
+  "price.summary": "appelée par l'Accueil de tous : sans droit sur les prix elle répond { allowed: false } sans aucune donnée (un 403 remplirait le journal de sécurité) : price-summary.test",
   "loss.declare": "Caisse OU Stock (un vendeur signale une casse) ; refus sans les deux : losses.test", "loss.list": "idem ; un non-validateur ne voit que ses signalements, sans coût",
   "entity.save": "contrôle par table (module) après validation du nom de table",
   "dashboard.report": "contrôle par espace/rapport après validation du type de rapport",

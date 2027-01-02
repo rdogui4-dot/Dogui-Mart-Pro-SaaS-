@@ -1,4 +1,4 @@
-# Alertes de prix sur l'Accueil et dans MASTER : audit et plan (à valider)
+# Alertes de prix sur l'Accueil et dans MASTER : audit et plan (validé)
 
 ## Audit
 - Les alertes existent dans Gestion Tarifaire, onglet « Alertes » : prix à revoir après réception (`price.review.list`, 90 jours), « À surveiller » (`price.watch` : vente sous le coût, promotion, tarif spécial, bundle), prix programmés arrivés à leur date (`price.schedule.list`).
@@ -19,3 +19,6 @@ Tests serveur (droits, isolation entre commerces, comptage sans doublon), test n
 
 ## Limite
 La lecture parcourt les articles de la boutique à l'ouverture de l'Accueil (gardée en mémoire quelques minutes) ; le temps sur un gros catalogue n'est pas mesuré.
+
+## Réalisé
+Action `price.summary`, lignes dans « À traiter », alertes dans le briefing MASTER. Sans droit sur les prix, l'action répond « rien » au lieu d'un refus (exception justifiée dans `authz-matrix.test.ts`) pour ne pas remplir le journal de sécurité.
