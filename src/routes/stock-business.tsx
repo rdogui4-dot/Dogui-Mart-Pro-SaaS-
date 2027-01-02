@@ -18,6 +18,7 @@ import { isVirtualBundle } from "@/domain/bundles";
 import { planAllows } from "@/domain/features";
 import { useSubscription } from "./subscription-core";
 import { ProAnalysis, ProAnomalies, ProLock, ProNetwork, ProProducts, ProReplenish, ProReports } from "./stock-pro";
+import { groupMoves } from "@/domain/move-groups";
 import { STATUS_LABEL, XFER_LABEL, type StockStatus, type XferStatus } from "@/domain/stock-intel";
 
 // ------------------------------------------------------------------ types (réponses du serveur)
@@ -159,9 +160,11 @@ function Dashboard({ onOpen, onTab, pro }: { onOpen: Open; onTab: (t: Tab) => vo
         <div className="grid xl:grid-cols-3 gap-4 items-start">
           <div className="xl:col-span-2 min-w-0"><StockTable onOpen={onOpen} onAll={() => onTab("art")} category={f.category} /></div>
           <Panel title="Derniers mouvements" icon={ArrowLeftRight} action={<button className="text-sm font-semibold text-accent-text underline" onClick={() => onTab("mov")}>Voir tout</button>}>
-            {d.lastMoves.length === 0 ? <p className="text-sm text-muted">Aucun mouvement sur la période.</p> : <ul className="flex flex-col">{d.lastMoves.slice(0, 6).map((m, i) => { const k = moveKind(m.label, m.qty); const I = k.icon; return (
-              <li key={i} className="flex items-center gap-2.5 py-2 border-t border-line first:border-0"><span aria-hidden="true" className={`size-8 shrink-0 rounded-full flex items-center justify-center ${k.cls}`}><I size={17} /></span>
-                <span className="min-w-0 flex-1"><span className="flex justify-between gap-2"><b className="text-sm truncate">{m.article}</b><b className={`text-sm tabular-nums whitespace-nowrap ${m.qty < 0 ? "text-bad" : "text-ok"}`}>{signedQty(m.qty)}</b></span><span className="text-xs text-muted flex justify-between gap-2"><span className="truncate">{m.label}{m.ref ? ` · ${m.ref}` : ""}</span><span className="whitespace-nowrap">{fmtAt(m.at)}</span></span></span></li>); })}</ul>}
+            {d.lastMoves.length === 0 ? <p className="text-sm text-muted">Aucun mouvement sur la période.</p> : <ul className="flex flex-col">{groupMoves(d.lastMoves).slice(0, 4).map((g) => { const k = moveKind(g.label, g.lines[0]!.qty); const I = k.icon; return (
+              <li key={g.key} className="flex items-start gap-2.5 py-2 border-t border-line first:border-0"><span aria-hidden="true" className={`size-8 shrink-0 rounded-full flex items-center justify-center ${k.cls}`}><I size={17} /></span>
+                <span className="min-w-0 flex-1"><span className="text-xs text-muted flex justify-between gap-2"><span className="break-words min-w-0">{g.label}{g.ref ? ` · ${g.ref}` : ""}</span><span className="whitespace-nowrap">{fmtAt(g.at)}</span></span>
+                  {g.lines.slice(0, 6).map((m, i) => <span key={i} className="flex justify-between gap-2"><b className="text-sm truncate">{m.article}</b><b className={`text-sm tabular-nums whitespace-nowrap ${m.qty < 0 ? "text-bad" : "text-ok"}`}>{signedQty(m.qty)}</b></span>)}
+                  {g.lines.length > 6 && <span className="block text-xs text-muted">et {g.lines.length - 6} autre(s) article(s)</span>}</span></li>); })}</ul>}
           </Panel>
         </div>
         <InsightCard module="Stocks" source="alertes de stock calculées par le serveur (seuils, ruptures, stock négatif, transferts)" items={d.alerts.top.slice(0, 4).map((a, i) => ({ id: String(i), text: `${a.title}${a.detail ? ` — ${a.detail}` : ""}`, tone: a.level === "high" ? "warn" as const : a.level === "warn" ? "warn" as const : "info" as const }))} emptyText="Aucune alerte de stock : rien à signaler sur cette boutique." />
@@ -275,10 +278,15 @@ function Moves({ onOpen }: { onOpen: Open }) {
       <Err e={first.error ?? more.error} />
       {first.isLoading && <p className="text-sm text-muted" role="status">Chargement…</p>}
       {first.data && rows.length === 0 && <p className="text-sm text-muted">Aucun mouvement ne correspond.</p>}
-      <ul className="flex flex-col gap-2">{rows.map((m) => (
-        <li key={m.id}><button className="card w-full text-left flex justify-between gap-2" onClick={() => onOpen(m.productId, m.variantId)}>
-          <span className="min-w-0"><span className="block truncate font-medium">{m.article}</span><span className="block text-xs text-muted">{fmtAt(m.at)} · {m.label}{m.from || m.to ? ` · ${m.from || "?"} → ${m.to || "?"}` : ""}</span><span className="block text-xs text-muted truncate">{m.ref}{m.by ? ` · ${m.by}` : ""}{m.note ? ` — « ${m.note} »` : ""}</span></span>
-          <b className={m.qty < 0 ? "text-bad" : "text-ok"}>{signedQty(m.qty)}</b></button></li>))}</ul>
+      <ul className="flex flex-col gap-2">{groupMoves(rows).map((g) => { const h = g.lines[0]!; return (
+        <li key={g.key} className="card flex flex-col gap-1">
+          <p className="text-xs text-muted">{fmtAt(g.at)} · {g.label}{h.from || h.to ? ` · ${h.from || "?"} → ${h.to || "?"}` : ""}</p>
+          <p className="text-xs text-muted break-words">{g.ref}{h.by ? ` · ${h.by}` : ""}</p>
+          <ul className="flex flex-col">{g.lines.map((m) => (
+            <li key={m.id} className="border-t border-line"><button type="button" className="w-full text-left flex justify-between items-center gap-2 min-h-11 py-1" onClick={() => onOpen(m.productId, m.variantId)}>
+              <span className="min-w-0"><span className="block truncate font-medium">{m.article}</span>{m.note && <span className="block text-xs text-muted">« {m.note} »</span>}</span>
+              <b className={`tabular-nums whitespace-nowrap ${m.qty < 0 ? "text-bad" : "text-ok"}`}>{signedQty(m.qty)}</b></button></li>))}</ul>
+        </li>); })}</ul>
       {next && <button className="btn-ghost" disabled={more.isFetching} onClick={() => { if (pages.length && more.data) setAcc((a) => [...a, ...more.data!.moves]); setPages((p) => [...p, next]); }}>Voir plus</button>}
       {first.data && <p className="text-xs text-muted">{first.data.total} mouvement(s). {first.data.note}</p>}
     </div>
